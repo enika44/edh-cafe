@@ -16,7 +16,14 @@ OG.table = (function () {
 
   // Rasterfang auf dem eigenen Spielfeld (Pixel): Kartenbreite 86 + Abstand, senkrecht halbe Kartenhöhe zum versetzten Stapeln
   const GRID_W = 96, GRID_H = 60, GRID_PAD = 6;
-  const LAND_X0 = 46;   // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
+  // Arten verdeckter 2/2-Kreaturen (Spielstein-Beschriftung)
+  const FD_KIND = {
+    morph: { label: 'Morph', icon: 'drama' },
+    disguise: { label: 'Disguise', icon: 'venetian-mask', ward: true },
+    manifest: { label: 'Manifest', icon: 'eye-off' },
+    cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true },
+  };
+  const LAND_X0 = 46;  // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
   let st = { view: null, players: [], meId: null, act: () => {}, openPile: null };
@@ -28,9 +35,17 @@ OG.table = (function () {
   function card(c, zone) {
     if (!c) return '';
     if (c.faceDown) {
-      // Verdeckt: alle sehen die Rückseite; nur der Besitzer bekommt die echte Karte als Vorschau beim Darüberfahren
+      // Morph-Spielstein (eigenes Design): verdeckte 2/2-Kreatur. Alle sehen den Spielstein;
+      // nur der Besitzer bekommt die echte Karte als Vorschau beim Darüberfahren.
+      const k = FD_KIND[c.fd || c.morph] || FD_KIND.morph;
       const peek = c.img ? ` data-img="${esc(c.img)}" data-back=""` : '';
-      return `<div class="card back facedown${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''}${peek} title="${c.img ? esc(c.name) + ' (verdeckt)' : 'Verdeckte Karte'}">${OG.icon('coffee')}${c.img ? '<span class="fd-tag">verdeckt</span>' : ''}</div>`;
+      const title = c.img ? `${esc(c.name)} – verdeckt als ${k.label} (2/2)` : `${k.label}: verdeckte 2/2-Kreatur${k.ward ? ' mit Ward 2' : ''}`;
+      return `<div class="card morph-token${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''}${peek} title="${title}">
+        <span class="mt-name">${k.label}</span>
+        <span class="mt-icon">${OG.icon(k.icon)}</span>
+        ${k.ward ? '<span class="mt-ward">Ward 2</span>' : ''}
+        <span class="mt-pt">2/2</span>
+      </div>`;
     }
     if (c.flipped && c.back) c = { ...c, img: c.back, back: c.img };   // Rückseite oben (doppelseitige Karten)
     const img = c.img ?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`;
@@ -187,16 +202,17 @@ OG.table = (function () {
     const dfc = findCard(iid);
     if (zone === 'battlefield') {
       items.push({ label: 'Tappen / Enttappen', icon: 'rotate-cw', run: () => act({ a: 'tap', iid }) });
-      if (dfc && dfc.faceDown) items.push({ label: 'Aufdecken', icon: 'eye', run: () => act({ a: 'face', iid }) });
+      const kw = (FD_KIND[(dfc && (dfc.fd || dfc.morph)) || 'morph'] || FD_KIND.morph).label;
+      if (dfc && dfc.faceDown) items.push({ label: `Aufdecken (${kw} umdrehen)`, icon: 'eye', run: () => act({ a: 'face', iid }) });
       else {
         if (dfc && dfc.back) items.push({ label: 'Karte umdrehen (andere Seite)', icon: 'repeat', run: () => act({ a: 'flip', iid }) });
-        items.push({ label: 'Verdecken', icon: 'eye-off', run: () => act({ a: 'face', iid }) });
+        if (dfc && dfc.morph) items.push({ label: `Wieder verdecken (${kw})`, icon: 'eye-off', run: () => act({ a: 'face', iid }) });
       }
       items.push('-');
     }
     if (zone !== 'battlefield') {
       items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
-      items.push({ label: 'Verdeckt aufs Spielfeld', icon: 'eye-off', run: () => playFaceDown(iid) });
+      if (dfc && dfc.morph) items.push({ label: `Als ${dfc.morph === 'disguise' ? 'Disguise' : 'Morph'} ausspielen (verdeckt 2/2)`, icon: 'drama', run: () => playFaceDown(iid) });
     }
     if (zone !== 'hand') items.push({ label: 'Auf die Hand', icon: 'hand', run: moveTo('hand') });
     if (zone !== 'graveyard') items.push({ label: 'In den Friedhof', icon: 'skull', run: moveTo('graveyard') });
@@ -221,6 +237,9 @@ OG.table = (function () {
         const n = parseInt(prompt('Wie viele Karten ziehen?', '2'), 10);
         if (n > 0) act({ a: 'draw', n });
       } },
+      '-',
+      { label: 'Oberste Karte manifestieren (verdeckt 2/2)', icon: 'eye-off', run: () => act({ a: 'manifest', kind: 'manifest', ...freeMainSpot() }) },
+      { label: 'Oberste Karte cloaken (verdeckt 2/2, Ward 2)', icon: 'venetian-mask', run: () => act({ a: 'manifest', kind: 'cloak', ...freeMainSpot() }) },
       '-',
       { label: 'Bibliothek mischen', icon: 'shuffle', run: () => act({ a: 'shuffle' }) },
     ];
@@ -258,7 +277,7 @@ OG.table = (function () {
       <div class="face-options">
         <button data-face="0"><img src="${esc(c.img)}" alt=""><span>Vorderseite</span></button>
         <button data-face="1"><img src="${esc(c.back)}" alt=""><span>Rückseite</span></button>
-        <button data-face="down"><div class="card back">${OG.icon('coffee')}</div><span>Verdeckt</span></button>
+        ${c.morph ? `<button data-face="down">${card({ iid: '', faceDown: true, morph: c.morph })}<span>Als ${c.morph === 'disguise' ? 'Disguise' : 'Morph'}</span></button>` : ''}
       </div></div>`;
     document.body.appendChild(m);
     m.addEventListener('click', (e) => {
@@ -269,7 +288,7 @@ OG.table = (function () {
     });
   }
 
-  // verdeckt ausspielen (Morph, Manifest, Cloak …) – immer in den oberen Bereich
+  // als Morph/Disguise verdeckt ausspielen – immer in den oberen Bereich
   function playFaceDown(iid) { placeFree(iid, 'main', (a) => st.act({ ...a, faceDown: true })); }
 
   // nächster freier Rasterplatz (für Doppelklick / „Aufs Spielfeld“): Länder in die Länderreihe, Rest darüber
@@ -296,16 +315,25 @@ OG.table = (function () {
       go({ a: 'move', iid, to: 'battlefield', area, x: ((n % cols) * GRID_W + LAND_X0 + 24) / W, y: 0 });
       return;
     }
+    go({ a: 'move', iid, to: 'battlefield', area, ...freeMainSpot() });
+  }
+
+  // erster freier Rasterplatz im oberen Bereich als Anteile {x, y} (leer = Gastgeber entscheidet)
+  function freeMainSpot() {
+    const zone = document.querySelector('.bf-big .bf-main');
+    if (!zone || !st.view) return {};
+    const W = zone.clientWidth, H = zone.clientHeight;
+    const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === 'main');
     const cols = Math.max(Math.floor((W - 90) / GRID_W) + 1, 1);
     const taken = new Set(mine.map((b) => Math.round(b.x * W / GRID_W) + ':' + Math.round(b.y * H / GRID_H)));
     for (let row = 0; row < 20; row += 2) {        // Reihen im Abstand einer ganzen Kartenhöhe
       for (let col = 0; col < cols; col++) {
         const x = col * GRID_W + GRID_PAD, y = row * GRID_H + GRID_PAD;
         if (y > H - 120) break;
-        if (!taken.has(Math.round(x / GRID_W) + ':' + Math.round(y / GRID_H))) { go({ a: 'move', iid, to: 'battlefield', area, x: x / W, y: y / H }); return; }
+        if (!taken.has(Math.round(x / GRID_W) + ':' + Math.round(y / GRID_H))) return { x: x / W, y: y / H };
       }
     }
-    go({ a: 'move', iid, to: 'battlefield', area });
+    return {};
   }
 
   // ---------------------------------------------------------------------------

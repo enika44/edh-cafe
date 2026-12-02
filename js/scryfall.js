@@ -5,7 +5,7 @@ window.OG = window.OG || {};
 
 OG.scryfall = (function () {
   const API = 'https://api.scryfall.com';
-  const CACHE_KEY = 'og.cardcache.v1';
+  const CACHE_KEY = 'og.cardcache.v2';   // v2: mit Schlüsselwörtern (Morph usw.)
   const TTL = 7 * 24 * 60 * 60 * 1000;   // Kartentexte/Bilder ändern sich kaum (anders als Preise in der Bakery)
   const GAP_MS = 550;
 
@@ -20,6 +20,7 @@ OG.scryfall = (function () {
   }
 
   function loadCache() {
+    try { localStorage.removeItem('og.cardcache.v1'); } catch (e) { /* alter Zwischenspeicher ohne Schlüsselwörter */ }
     try {
       const data = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
       const now = Date.now();
@@ -67,6 +68,7 @@ OG.scryfall = (function () {
       typeLine: c.type_line || faces.map((f) => f.type_line).join(' // '),
       oracle: c.oracle_text != null ? c.oracle_text : faces.map((f) => f.oracle_text || '').join('\n—\n'),
       colorIdentity: c.color_identity || [],
+      keywords: c.keywords || [],
       img: img.normal || null,
       imgSmall: img.small || null,
       imgBack: back ? back.normal : null,

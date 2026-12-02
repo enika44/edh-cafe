@@ -30,7 +30,7 @@ OG.game = (function () {
     let n = 0;
     const add = (owner, c, cmd) => {
       const iid = 'c' + (++n);
-      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack };
+      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null };
       return iid;
     };
     for (const p of players) {
@@ -46,7 +46,7 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, tax: (game.casts && game.casts[iid]) || 0 }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, tax: (game.casts && game.casts[iid]) || 0 }; };
 
   // ---------------------------------------------------------------------------
   // Aktionen (Etappe 4). Jeder darf nur seine eigenen Karten anfassen.
@@ -57,6 +57,7 @@ OG.game = (function () {
   //         fehlt area beim Ausspielen, entscheidet der Kartentyp (Land → Länderreihe)
   //   { a: 'tap', iid }                    – tappen/enttappen
   //   { a: 'face', iid }                   – verdeckt/aufdecken (move kennt auch faceDown: true = verdeckt ausspielen)
+  //   { a: 'manifest', kind, x, y }        – oberste Bibliothekskarte verdeckt als 2/2 aufs Feld (kind 'manifest' | 'cloak')
   //   { a: 'flip', iid }                 – doppelseitige Karte umdrehen (move kennt auch flipped: true = Rückseite oben)
   //   { a: 'untapAll' }                    – alle eigenen Karten enttappen
   //   { a: 'shuffle' }                     – Bibliothek mischen
@@ -103,10 +104,10 @@ OG.game = (function () {
         if (from.zone === act.to && act.to !== 'battlefield' && act.to !== 'library') return null;
         const old = from.zone === 'battlefield' ? z.battlefield.splice(from.i, 1)[0] : (z[from.zone].splice(from.i, 1), null);
         if (act.to === 'battlefield') {
-          const faceDown = act.faceDown === true;
+          const faceDown = act.faceDown === true && !!game.cards[act.iid].morph;   // verdeckt nur Morph/Megamorph/Disguise
           const area = AREAS.includes(act.area) ? act.area : (game.cards[act.iid].land && !faceDown ? 'land' : 'main');
           const spot = act.x == null ? freeSpot(z, area) : { x: clamp01(act.x), y: area === 'land' ? 0 : clamp01(act.y) };
-          z.battlefield.push({ iid: act.iid, x: spot.x, y: spot.y, tapped: old ? old.tapped : false, faceDown,
+          z.battlefield.push({ iid: act.iid, x: spot.x, y: spot.y, tapped: old ? old.tapped : false, faceDown, fd: faceDown ? game.cards[act.iid].morph : null,
             flipped: act.flipped === undefined ? !!(old && old.flipped) : act.flipped === true && !!game.cards[act.iid].back, area });
           if (from.zone === 'command') game.casts[act.iid] = (game.casts[act.iid] || 0) + 1;   // aus der Commander-Zone gewirkt
         } else if (act.to === 'library') {
@@ -136,11 +137,22 @@ OG.game = (function () {
         changed = true;
         break;
       }
-      case 'face': {   // verdeckt ↔ aufgedeckt (Morph, Manifest, Cloak …)
+      case 'face': {   // Morph: verdeckt (2/2) ↔ aufgedeckt
         if (!own(act.iid)) return null;
         const b = z.battlefield.find((x) => x.iid === act.iid);
         if (!b) return null;
+        if (!b.faceDown && !game.cards[act.iid].morph) return null;   // verdecken nur bei Morph-Karten
         b.faceDown = !b.faceDown;
+        b.fd = b.faceDown ? game.cards[act.iid].morph : null;
+        changed = true;
+        break;
+      }
+      case 'manifest': {   // oberste Bibliothekskarte verdeckt als 2/2 aufs Feld (Manifest; Cloak = zusätzlich Ward 2)
+        const kind = act.kind === 'cloak' ? 'cloak' : 'manifest';
+        const iid = z.library.shift();
+        if (!iid) return null;
+        const spot = act.x == null ? freeSpot(z, 'main') : { x: clamp01(act.x), y: clamp01(act.y) };
+        z.battlefield.push({ iid, x: spot.x, y: spot.y, tapped: false, faceDown: true, fd: kind, flipped: false, area: 'main' });
         changed = true;
         break;
       }
@@ -184,8 +196,8 @@ OG.game = (function () {
         // Verdeckte Karten: Gegner erfahren nur, dass dort eine verdeckte Karte liegt – Name und Bild werden nicht verschickt
         battlefield: z.battlefield.map((b) => {
           const pos = { x: b.x, y: b.y, tapped: !!b.tapped, area: b.area || 'main' };
-          if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckte Karte', img: null, back: null, faceDown: true, ...pos };
-          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, ...pos };
+          if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckt', img: null, back: null, faceDown: true, fd: b.fd || 'morph', ...pos };
+          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, fd: b.faceDown ? (b.fd || 'morph') : null, ...pos };
         }),
         graveyard: z.graveyard.map((iid) => pub(game, iid)),
         exile: z.exile.map((iid) => pub(game, iid)),

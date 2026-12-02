@@ -329,3 +329,16 @@ body.dragging .bf-big .bf-lands {
 /* Länder senkrecht mittig in ihrer Reihe (halbe Kartenhöhe nach oben) */
 .bf-big .bf-lands .bf-slot { margin-top: -60px; }
 .bf-small .bf-lands .bf-slot { margin-top: -31px; }
+
+/* Morph-/Disguise-Spielstein: verdeckte 2/2-Kreatur (eigenes Design) */
+.card.morph-token {
+  background: linear-gradient(160deg, #3a3446, #221e2b 60%, #2f2a3a);
+  border: calc(var(--cw) * .03) solid #8d84a3;
+  color: #e6e0f2; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: calc(var(--cw) * .06); font-size: calc(var(--cw) * .14);
+}
+.morph-token .mt-name { align-self: stretch; text-align: center; font-weight: 700; letter-spacing: .04em; background: rgba(255, 255, 255, .08); border-radius: 3px; line-height: 1.3; }
+.morph-token .mt-icon .ic { width: calc(var(--cw) * .42); height: calc(var(--cw) * .42); color: #b9aee0; }
+.morph-token .mt-ward { font-size: .8em; color: #c9bff0; }
+.morph-token .mt-pt { align-self: flex-end; font-weight: 800; background: #e6e0f2; color: #221e2b; border-radius: 4px; padding: 0 .35em; line-height: 1.25; }
+.face-options .card.morph-token { --cw: 220px; }

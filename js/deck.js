@@ -24,6 +24,13 @@ OG.deck = (function () {
   // Land nach der Vorderseite (für die feste Länderreihe auf dem Spielfeld)
   const isLand = (card) => /\bLand\b/.test((card.typeLine || '').split(' // ')[0]);
   const isLandBack = (card) => /\bLand\b/.test((card.typeLine || '').split(' // ')[1] || '');   // Rückseite (z. B. modale doppelseitige Karten)
+  // Verdeckt spielbar als 2/2 (Nutzerwunsch: nur echte Morph-Karten; Megamorph zählt dazu, Disguise ist dasselbe mit Ward 2)
+  function morphKind(card) {
+    const kw = card.keywords || [];
+    if (kw.includes('Morph') || kw.includes('Megamorph')) return 'morph';
+    if (kw.includes('Disguise')) return 'disguise';
+    return null;
+  }
 
   function canBeCommander(card) {
     const t = (card.typeLine || '').split(' // ')[0];
@@ -82,7 +89,7 @@ OG.deck = (function () {
     return {
       name: deck.name.slice(0, 60),
       commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack })),
-      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, land: isLand(r.card), landBack: isLandBack(r.card) }))
+      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, land: isLand(r.card), landBack: isLandBack(r.card), morph: morphKind(r.card) }))
         .filter((r) => r.qty > 0),
       total: deck.total,
     };
