@@ -278,3 +278,15 @@ body.in-game .hand-area { display: flex; align-items: center; gap: 8px; padding:
 body.in-game .hand { flex: 1; gap: 4px; padding: 8px 2px 4px; }
 body.in-game .hand .card { --cw: 68px; }
 body.in-game .hand .card:hover { transform: translateY(-5px); }
+
+/* ---------- Untere Leiste: Leben, Commander, Hand, Stapel (Nutzerwunsch – keine Seitenleiste mehr) ---------- */
+.me-bar { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; flex: none; min-height: 112px; }
+.bar-block { flex: none; display: flex; }
+.me-stats { flex-direction: column; gap: 6px; width: 190px; }
+.me-bar .me-cmd { gap: 4px; padding-right: 10px; border-right: 1px solid var(--line); }
+.me-bar .me-cmd .card { --cw: 62px; }
+.me-bar .me-piles { gap: 8px; padding-left: 10px; border-left: 1px solid var(--line); }
+.me-bar .pile .card { --cw: 58px; }
+.me-bar .pile-label { font-size: 11px; }
+body.in-game .me-bar .hand-area { flex: 1; min-width: 0; background: none; border: none; padding: 0; }
+body.in-game .me-area .bf-big { flex: 1; }
