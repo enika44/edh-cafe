@@ -215,14 +215,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .card.ghost { position: fixed; z-index: 100; pointer-events: none; opacity: .9; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); transform: rotate(3deg); }
 .card.dragging-src { opacity: .3; }
 [data-drop].drop-hover { outline: 2px dashed var(--accent); outline-offset: 2px; }
-/* Raster nur beim Ziehen sichtbar (passt zu GRID_W/GRID_H/GRID_PAD in table.js) */
-body.dragging .bf-big {
-  background-image:
-    linear-gradient(to right, rgba(168, 133, 240, .12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(168, 133, 240, .12) 1px, transparent 1px);
-  background-size: 96px 60px;
-  background-position: 6px 6px;
-}
+/* Rasterfang ohne sichtbares Gitter (Nutzerwunsch) – Werte stehen nur in table.js (GRID_W/GRID_H/GRID_PAD, LAND_X0) */
 .me-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .me-buttons button { justify-content: center; font-size: 13px; padding: 5px 6px; }
 .pile { cursor: pointer; }
@@ -300,20 +293,6 @@ body.in-game .me-area .bf-big { flex: 1; }
 .bf-small .bf-lands { height: 66px; }
 .bf-lands-label { position: absolute; left: 4px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: center; width: 22px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--muted); pointer-events: none; }
 .bf-lands-label .ic { transform: rotate(90deg); }
-/* Raster beim Ziehen: oben volles Gitter, Länderreihe nur senkrechte Linien ab LAND_X0 = 46 px */
-body.dragging .bf-big { background-image: none; }
-body.dragging .bf-big .bf-main {
-  background-image:
-    linear-gradient(to right, rgba(168, 133, 240, .12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(168, 133, 240, .12) 1px, transparent 1px);
-  background-size: 96px 60px;
-  background-position: 6px 6px;
-}
-body.dragging .bf-big .bf-lands {
-  background-image: linear-gradient(to right, rgba(168, 133, 240, .14) 1px, transparent 1px);
-  background-size: 96px 100%;
-  background-position: 46px 0;
-}
 
 /* Seitenwahl bei doppelseitigen Karten */
 .face-pick { position: fixed; inset: 0; z-index: 150; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; }
