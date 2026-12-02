@@ -247,3 +247,34 @@ body.in-game .me-life .life { font-size: 32px; }
 body.in-game .me-cmd .card { --cw: 62px; }
 body.in-game .pile .card { --cw: 58px; }
 body.in-game .me-piles { justify-content: space-between; }
+
+/* ---------- Mehr Platz fürs Spielfeld (Nutzerwunsch): Leben, Hand, Kopfzeile kompakt ---------- */
+.room-brand { display: none; }
+body.in-game .topbar { display: none; }
+body.in-game .room-head { display: flex; align-items: center; gap: 14px; padding: 5px 10px; margin: 6px 0 8px; }
+body.in-game .room-brand { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+body.in-game .room-brand .ic { color: var(--accent); }
+body.in-game .room-code-box { display: flex; align-items: baseline; gap: 6px; }
+body.in-game .room-code { font-size: 15px; letter-spacing: .15em; }
+body.in-game .room-actions { margin-left: auto; }
+body.in-game .room-actions button { padding: 3px 10px; font-size: 13px; }
+body.in-game .table { height: calc(100vh - 64px); }
+
+/* Seitenleiste schmal */
+body.in-game .me-side { width: 196px; }
+.me-life { display: flex; align-items: center; gap: 3px; }
+.me-life button { padding: 2px 0; width: 28px; justify-content: center; font-size: 13px; }
+.me-life .life-num { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.me-life .life-num .ic { color: var(--error); width: 16px; height: 16px; }
+body.in-game .me-buttons button { font-size: 12px; padding: 3px 4px; }
+body.in-game .me-cmd .card { --cw: 56px; }
+body.in-game .pile .card { --cw: 52px; }
+body.in-game .pile-label { font-size: 10px; }
+
+/* Hand schmal: kleine Karten, Anzahl links, große Ansicht über die Vorschau */
+body.in-game .hand-area { display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+.hand-count { display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 12px; flex: none; }
+.hand-count b { color: var(--text); font-size: 15px; }
+body.in-game .hand { flex: 1; gap: 4px; padding: 8px 2px 4px; }
+body.in-game .hand .card { --cw: 68px; }
+body.in-game .hand .card:hover { transform: translateY(-5px); }

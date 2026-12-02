@@ -43,7 +43,7 @@ OG.table = (function () {
     const top = list.length ? list[list.length - 1] : null;
     return `<div class="pile" data-drop="${own ? zone : ''}" data-pile="${pid}:${zone}" title="${ZONE_NAME[zone]}: ${list.length} – anklicken zum Ansehen">
       <div class="pile-card">${top ? card(top, own ? zone : null) : '<div class="card empty"></div>'}</div>
-      <div class="pile-label">${OG.icon(icon)} ${ZONE_NAME[zone]} <b>${list.length}</b></div>
+      <div class="pile-label">${OG.icon(icon)} <b>${list.length}</b></div>
     </div>`;
   }
 
@@ -86,25 +86,23 @@ OG.table = (function () {
     root.innerHTML = `${opps}
       <div class="me-area">
         <div class="me-side">
-          <div class="me-life">
-            <div class="life">${OG.icon('heart')}<span>${me.life}</span></div>
-            <div class="life-buttons">
-              <button data-d="-5">−5</button>
-              <button data-d="-1" aria-label="1 Leben weniger">${OG.icon('minus')}</button>
-              <button data-d="1" aria-label="1 Leben mehr">${OG.icon('plus')}</button>
-              <button data-d="5">+5</button>
-            </div>
+          <div class="me-life" title="Deine Lebenspunkte">
+            <button data-d="-5" title="5 Leben weniger">−5</button>
+            <button data-d="-1" title="1 Leben weniger">−</button>
+            <span class="life-num">${OG.icon('heart')}${me.life}</span>
+            <button data-d="1" title="1 Leben mehr">+</button>
+            <button data-d="5" title="5 Leben mehr">+5</button>
           </div>
           <div class="me-buttons">
             <button data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')} Ziehen</button>
             <button data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')} Enttappen</button>
           </div>
-          <div class="zone-label">Commander-Zone</div>
+          <div class="zone-label">Commander</div>
           <div class="me-cmd" data-drop="command">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
           <div class="me-piles">
             <div class="pile lib" data-drop="library" title="Bibliothek: ${z.library} – Klick = 1 Karte ziehen, Rechtsklick = mehr">
               <div class="pile-card">${z.library ? back() : '<div class="card empty"></div>'}</div>
-              <div class="pile-label">${OG.icon('layers')} Bibliothek <b>${z.library}</b></div>
+              <div class="pile-label">${OG.icon('layers')} <b>${z.library}</b></div>
             </div>
             ${pile(meId, 'graveyard', z.graveyard, 'skull', true)}
             ${pile(meId, 'exile', z.exile, 'ban', true)}
@@ -112,8 +110,8 @@ OG.table = (function () {
         </div>
         <div class="bf bf-big" data-drop="battlefield">${battlefield(z.battlefield, true)}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
       </div>
-      <div class="hand-area" data-drop="hand">
-        <div class="zone-label">Deine Hand (${z.hand.length}) – sehen nur du · Doppelklick = ausspielen · Rechtsklick = Menü</div>
+      <div class="hand-area" data-drop="hand" title="Deine Hand – sehen nur du. Doppelklick = ausspielen, Rechtsklick = Menü, Maus darüber = groß ansehen">
+        <div class="hand-count">${OG.icon('hand')}<b>${z.hand.length}</b></div>
         <div class="hand">${z.hand.map((c) => card(c, 'hand')).join('')}</div>
       </div>`;
     renderPile();
