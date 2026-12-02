@@ -5,7 +5,7 @@ window.OG = window.OG || {};
 
 OG.scryfall = (function () {
   const API = 'https://api.scryfall.com';
-  const CACHE_KEY = 'og.cardcache.v2';   // v2: mit Schlüsselwörtern (Morph usw.)
+  const CACHE_KEY = 'og.cardcache.v3';   // v3: mit Schlüsselwörtern (Morph usw.) und Artwork-Ausschnitt
   const TTL = 7 * 24 * 60 * 60 * 1000;   // Kartentexte/Bilder ändern sich kaum (anders als Preise in der Bakery)
   const GAP_MS = 550;
 
@@ -20,7 +20,7 @@ OG.scryfall = (function () {
   }
 
   function loadCache() {
-    try { localStorage.removeItem('og.cardcache.v1'); } catch (e) { /* alter Zwischenspeicher ohne Schlüsselwörter */ }
+    try { localStorage.removeItem('og.cardcache.v1'); localStorage.removeItem('og.cardcache.v2'); } catch (e) { /* alte Zwischenspeicher mit weniger Feldern */ }
     try {
       const data = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
       const now = Date.now();
@@ -73,6 +73,8 @@ OG.scryfall = (function () {
       imgSmall: img.small || null,
       imgBack: back ? back.normal : null,
       imgBackSmall: back ? back.small : null,
+      art: img.art_crop || null,             // nur das Artwork (für die kleinen Gegnerkarten)
+      artBack: back ? back.art_crop || null : null,
     };
   }
 

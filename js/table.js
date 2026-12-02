@@ -34,8 +34,15 @@ OG.table = (function () {
   const back = () => `<div class="card back">${OG.icon('coffee')}</div>`;
 
   // zone: nur bei eigenen Karten gesetzt → macht sie bedienbar
-  function card(c, zone) {
+  // art: true = nur das Artwork als kleines Quadrat (Gegneransicht, spart Platz); Vorschau zeigt trotzdem die ganze Karte
+  function card(c, zone, art) {
     if (!c) return '';
+    if (art && !c.faceDown) {
+      const full = c.flipped && c.back ? { img: c.back, back: c.img, art: c.artBack || c.back } : { img: c.img, back: c.back, art: c.art || c.img };
+      const tax = c.cmd && c.tax ? `<span class="tax">+${c.tax * 2}</span>` : '';
+      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.art ? `<img src="${esc(full.art)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}</div>`;
+    }
+    if (art && c.faceDown) return card(c, zone).replace('class="card morph-token', 'class="card art morph-token');
     if (c.faceDown) {
       // Morph-Spielstein (eigenes Design): verdeckte 2/2-Kreatur. Alle sehen den Spielstein;
       // nur der Besitzer bekommt die echte Karte als Vorschau beim Darüberfahren.
@@ -59,8 +66,10 @@ OG.table = (function () {
   function slots(list, own, area) {
     return list.map((c) => {
       const x = Math.min(Math.max(Number(c.x) || 0, 0), 1), y = Math.min(Math.max(Number(c.y) || 0, 0), 1);
-      const top = area === 'land' ? 'top:50%' : `top:${(y * 100).toFixed(2)}%`;   // Länder senkrecht mittig in ihrer Reihe
-      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="left:${(x * 100).toFixed(2)}%;${top}">${card(c, own ? 'battlefield' : null)}</div>`;
+      // Länder senkrecht mittig in ihrer Reihe. In den kleinen Gegnerfeldern Position so einpassen, dass das 40-px-Quadrat ganz sichtbar bleibt.
+      const top = area === 'land' ? 'top:50%' : own ? `top:${(y * 100).toFixed(2)}%` : `top:calc((100% - 40px) * ${Math.min(y / 0.75, 1).toFixed(3)})`;   // 0.75 ≈ tiefste Kartenposition beim Besitzer
+      const left = own ? `left:${(x * 100).toFixed(2)}%` : `left:calc((100% - 40px) * ${x.toFixed(3)})`;
+      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="${left};${top}">${card(c, own ? 'battlefield' : null, !own)}</div>`;
     }).join('');
   }
 
@@ -86,16 +95,16 @@ OG.table = (function () {
     return `<div class="opp${p.online ? '' : ' offline'}">
       <div class="opp-head">
         <span class="pname">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>
+        <span class="opp-counts">
+          <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
+          <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
+          <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('skull')} ${z.graveyard.length}</button>
+          <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
+        </span>
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
       </div>
-      <div class="opp-counts">
-        <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
-        <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
-        <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('skull')} ${z.graveyard.length}</button>
-        <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
-      </div>
       <div class="opp-body">
-        <div class="opp-cmd">${z.command.map((c) => card(c)).join('') || '<div class="card empty"></div>'}</div>
+        <div class="opp-cmd">${z.command.map((c) => card(c, null, true)).join('') || '<div class="card art empty"></div>'}</div>
         <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
       </div>
     </div>`;

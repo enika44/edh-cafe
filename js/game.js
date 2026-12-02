@@ -30,7 +30,7 @@ OG.game = (function () {
     let n = 0;
     const add = (owner, c, cmd) => {
       const iid = 'c' + (++n);
-      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null };
+      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, art: c.art || null, artBack: c.artBack || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null };
       return iid;
     };
     for (const p of players) {
@@ -46,7 +46,7 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, tax: (game.casts && game.casts[iid]) || 0 }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, tax: (game.casts && game.casts[iid]) || 0 }; };
 
   // ---------------------------------------------------------------------------
   // Aktionen (Etappe 4). Jeder darf nur seine eigenen Karten anfassen.
