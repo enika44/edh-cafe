@@ -8,6 +8,8 @@ window.OG = window.OG || {};
   let session = null;     // Rückgabe von OG.host / OG.join
   let isHost = false;
   let roomCode = null;
+  let myDeck = null;      // fertiges Deck (OG.deck.build) oder null
+  let deckBusy = false;
 
   function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
 
@@ -41,6 +43,8 @@ window.OG = window.OG || {};
       message('');
       show('room');
       renderRoomInfo();
+      renderDeck();
+      if (myDeck && myDeck.commanders.length) session.setDeck(OG.deck.forNetwork(myDeck));   // z. B. nach erneutem Beitreten
     },
     onState(players, meId) { renderPlayers(players, meId); },
     onError(text) {
@@ -123,13 +127,97 @@ window.OG = window.OG || {};
           <button data-d="1" aria-label="1 Leben mehr">${OG.icon('plus')}</button>
           <button data-d="5">+5</button>
         </div>` : '';
+      const deck = p.deck
+        ? `<div class="pdeck" title="${esc(p.deck.commanders.map((c) => c.name).join(' + '))}">
+             <div class="pdeck-imgs">${p.deck.commanders.map((c) => c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">` : '').join('')}</div>
+             <div class="pdeck-name">${esc(p.deck.name)}</div>
+             <div class="muted small">${p.deck.total} Karten</div>
+           </div>`
+        : '<div class="pdeck empty muted small">wählt noch ein Deck …</div>';
       return `
         <div class="player${mine ? ' mine' : ''}${p.online ? '' : ' offline'}">
           <div class="player-head"><span class="pname">${esc(p.name)}${mine ? ' <span class="you">(du)</span>' : ''}</span>${status}</div>
+          ${deck}
           <div class="life">${OG.icon('heart')}<span>${p.life}</span></div>
           ${controls}
         </div>`;
     }).join('');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Deckwahl
+  // ---------------------------------------------------------------------------
+  function renderBakeryList() {
+    const last = OG.deck.lastDeck();
+    const decks = OG.deck.bakeryDecks();
+    const items = [];
+    if (last && last.text) items.push(`<li><button data-deck="last">${OG.icon('coffee')} <span>${esc(last.name)}</span><small>zuletzt im Café</small></button></li>`);
+    decks.forEach((d, i) => items.push(`<li><button data-deck="${i}">${OG.icon('donut')} <span>${esc(d.name)}</span>${d.commanders.length ? `<small>${esc(d.commanders.join(' + '))}</small>` : ''}</button></li>`));
+    if (!decks.length) {
+      items.push(`<li class="muted small">Keine gespeicherten Decks aus EDH Bakery gefunden. Die Bakery-Decks sind nur sichtbar, wenn du das Café
+        <a href="https://enika44.github.io/edh-cafe/" target="_blank" rel="noopener">online</a> im selben Browser öffnest, in dem du die Bakery benutzt,
+        und dort Decks mit „Speichern“ abgelegt hast.</li>`);
+    }
+    $('#bakery-list').innerHTML = items.join('');
+  }
+
+  function renderDeck() {
+    $('#deck-choose').hidden = !!myDeck || deckBusy;
+    $('#deck-chosen').hidden = !myDeck || deckBusy;
+    if (!myDeck) { renderBakeryList(); return; }
+    const d = myDeck;
+    const warn = [];
+    if (!d.commanders.length) warn.push('Kein Commander erkannt – bitte unten auswählen. Erst dann sehen die anderen dein Deck.');
+    if (d.total !== 100) warn.push(`Das Deck hat ${d.total} statt 100 Karten. Spielen geht trotzdem, die App prüft keine Regeln.`);
+    if (d.notFound.length) warn.push(`Nicht gefunden (fehlen im Deck): ${d.notFound.map(esc).join(', ')}`);
+    const opts = (sel) => '<option value="">– keiner –</option>' + d.candidates.map((c) => `<option value="${esc(c.id)}"${sel && sel.id === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+    $('#deck-chosen').innerHTML = `
+      <div class="deck-chosen">
+        <div class="deck-cmd-imgs">${d.commanders.map((c) => c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}">` : '').join('') || '<div class="card-placeholder muted small">Commander?</div>'}</div>
+        <div class="deck-info">
+          <div class="deck-title">${esc(d.name)}</div>
+          <div class="muted">${d.total} Karten · Commander: ${d.commanders.length ? d.commanders.map((c) => esc(c.name)).join(' + ') : '–'}</div>
+          ${warn.map((w) => `<div class="warn-line">${OG.icon('triangle-alert')} <span>${w}</span></div>`).join('')}
+          <div class="cmd-pick">
+            <label>Commander <select id="cmd-1">${opts(d.commanders[0])}</select></label>
+            <label>Partner/zweiter Commander <select id="cmd-2">${opts(d.commanders[1])}</select></label>
+          </div>
+          <button id="btn-deck-change">Anderes Deck wählen</button>
+        </div>
+      </div>`;
+  }
+
+  async function loadDeck(text, opts) {
+    if (deckBusy) return;
+    deckBusy = true;
+    const prog = $('#deck-progress');
+    prog.hidden = false;
+    prog.textContent = 'Karten werden bei Scryfall nachgeschlagen …';
+    renderDeck();
+    try {
+      myDeck = await OG.deck.build(text, { ...opts, onProgress: (n, t) => { prog.textContent = `Karten werden bei Scryfall nachgeschlagen … ${n} / ${t}`; } });
+      OG.deck.rememberDeck(myDeck);
+      shareDeck();
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      deckBusy = false;
+      prog.hidden = true;
+      renderDeck();
+    }
+  }
+
+  function shareDeck() {
+    if (!session) return;
+    session.setDeck(myDeck && myDeck.commanders.length ? OG.deck.forNetwork(myDeck) : null);
+  }
+
+  function pickCommanders() {
+    const ids = [$('#cmd-1').value, $('#cmd-2').value].filter(Boolean);
+    myDeck.commanders = [...new Set(ids)].map((id) => myDeck.candidates.find((c) => c.id === id)).filter(Boolean);
+    OG.deck.rememberDeck(myDeck);
+    shareDeck();
+    renderDeck();
   }
 
   let toastTimer;
@@ -159,6 +247,24 @@ window.OG = window.OG || {};
     $('#players').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));
+    });
+    $('#bakery-list').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-deck]');
+      if (!b) return;
+      const src = b.dataset.deck === 'last' ? OG.deck.lastDeck() : OG.deck.bakeryDecks()[Number(b.dataset.deck)];
+      if (src) loadDeck(src.text, { name: src.name, commanders: src.commanders });
+    });
+    $('#btn-deck-load').addEventListener('click', () => {
+      const text = $('#deck-text').value;
+      if (!text.trim()) { toast('Bitte zuerst eine Deckliste einfügen.'); return; }
+      loadDeck(text, { name: $('#deck-name').value });
+    });
+    $('#deck-chosen').addEventListener('change', (e) => { if (e.target.matches('#cmd-1, #cmd-2')) pickCommanders(); });
+    $('#deck-chosen').addEventListener('click', (e) => {
+      if (!e.target.closest('#btn-deck-change')) return;
+      myDeck = null;
+      shareDeck();
+      renderDeck();
     });
     window.addEventListener('beforeunload', (e) => {
       if (session && isHost) { e.preventDefault(); e.returnValue = ''; }

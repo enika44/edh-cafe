@@ -3,7 +3,7 @@
 // Alle anderen reden nur mit dem Gastgeber (Sternform): Sie schicken Aktionen,
 // der Gastgeber wendet sie an und schickt allen den neuen Stand.
 //
-// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, pong {ts}
+// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, deck {deck}, pong {ts}
 // Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players}, reject {reason}, ping {ts}
 window.OG = window.OG || {};
 
@@ -82,7 +82,8 @@ window.OG = window.OG || {};
     const conns = new Map();   // playerId → DataConnection
     let peer, code, tries = 0, pingTimer = null, closed = false;
 
-    const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, online: p.online, host: !!p.host, route: p.route, ms: p.ms }));
+    const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
+      deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
     function broadcast() {
       const state = { t: 'state', players: pub() };
       conns.forEach((c) => { if (c.open) c.send(state); });
@@ -133,6 +134,7 @@ window.OG = window.OG || {};
         }
         if (!player) return;
         if (msg.t === 'life') { changeLife(player, msg.delta); return; }
+        if (msg.t === 'deck') { setDeck(player, msg.deck); return; }
         if (msg.t === 'pong' && typeof msg.ts === 'number') { player.ms = Math.round(performance.now() - msg.ts); return; }
       });
       conn.on('close', () => {
@@ -152,6 +154,22 @@ window.OG = window.OG || {};
       broadcast();
     }
 
+    // Deck eines Spielers übernehmen (vorsichtig prüfen – die Daten kommen von einem anderen Rechner).
+    // Der Gastgeber behält die volle Kartenliste (für den Spieltisch später), an alle geht nur die Kurzfassung.
+    const okId = (s) => typeof s === 'string' && /^[0-9a-f-]{36}$/.test(s);
+    const okUrl = (s) => s == null || (typeof s === 'string' && s.startsWith('https://cards.scryfall.io/') && s.length < 300);
+    function setDeck(p, d) {
+      if (d === null) { p.deck = null; broadcast(); return; }
+      if (!d || typeof d !== 'object' || !Array.isArray(d.cards) || !Array.isArray(d.commanders)) return;
+      if (d.cards.length > 250 || d.commanders.length > 2) return;
+      const cards = d.cards.filter((c) => c && okId(c.id) && Number.isInteger(c.qty) && c.qty > 0 && c.qty < 100);
+      const commanders = d.commanders.filter((c) => c && okId(c.id) && okUrl(c.img) && okUrl(c.imgSmall))
+        .map((c) => ({ id: c.id, name: String(c.name || '').slice(0, 150), img: c.img || null, imgSmall: c.imgSmall || null }));
+      const total = Math.min(Math.trunc(Number(d.total)) || 0, 999);
+      p.deck = { name: String(d.name || 'Deck').slice(0, 60), commanders, cards, total };
+      broadcast();
+    }
+
     // Alle 3 Sekunden Laufzeit messen (Hin und zurück), Ergebnis mit dem nächsten Stand verteilen
     pingTimer = setInterval(() => {
       conns.forEach((c) => { if (c.open) c.send({ t: 'ping', ts: performance.now() }); });
@@ -162,6 +180,7 @@ window.OG = window.OG || {};
 
     return {
       changeLife: (delta) => changeLife(me, delta),
+      setDeck: (deck) => setDeck(me, deck),
       leave() { closed = true; clearInterval(pingTimer); if (peer) peer.destroy(); },
     };
   };
@@ -171,10 +190,10 @@ window.OG = window.OG || {};
   // ---------------------------------------------------------------------------
   // cb: { onOpen(code), onState(players, meId), onError(text), onInfo(text), onClosed(text) }
   OG.join = function (code, name, cb) {
-    let peer, conn, meId = null, closed = false, timer;
+    let peer, conn, meId = null, closed = false, timer, pendingDeck;
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
 
-    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, leave() {} }; }
+    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, setDeck() {}, leave() {} }; }
     timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
 
     peer.on('open', () => {
@@ -182,7 +201,11 @@ window.OG = window.OG || {};
       conn.on('open', () => { conn.send({ t: 'hello', name, clientId: clientId() }); });
       conn.on('data', (msg) => {
         if (!msg || typeof msg !== 'object') return;
-        if (msg.t === 'welcome') { clearTimeout(timer); meId = msg.you; cb.onOpen(code); return; }
+        if (msg.t === 'welcome') {
+          clearTimeout(timer); meId = msg.you; cb.onOpen(code);
+          if (pendingDeck !== undefined) conn.send({ t: 'deck', deck: pendingDeck });   // schon gewähltes Deck nachreichen
+          return;
+        }
         if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId); return; }
         if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
         if (msg.t === 'reject') { fail(msg.reason); return; }
@@ -196,6 +219,7 @@ window.OG = window.OG || {};
 
     return {
       changeLife(delta) { if (conn && conn.open) conn.send({ t: 'life', delta }); },
+      setDeck(deck) { pendingDeck = deck; if (conn && conn.open && meId) conn.send({ t: 'deck', deck }); },
       leave() { closed = true; clearTimeout(timer); if (peer) peer.destroy(); },
     };
   };

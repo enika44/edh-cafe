@@ -63,6 +63,29 @@
       </div>
       <div class="muted small" id="player-count"></div>
       <div id="players" class="players"></div>
+
+      <!-- Deckwahl -->
+      <div class="panel deck-panel">
+        <h2><i data-icon="layers"></i> Dein Deck</h2>
+        <div id="deck-choose">
+          <div class="two">
+            <div>
+              <h3>Aus EDH Bakery</h3>
+              <ul id="bakery-list" class="deck-list"></ul>
+            </div>
+            <div>
+              <h3>Deckliste einfügen</h3>
+              <textarea id="deck-text" rows="9" spellcheck="false" placeholder="z. B. Export aus Moxfield:&#10;1 Sol Ring&#10;1 Command Tower&#10;…"></textarea>
+              <div class="deck-form-row">
+                <input id="deck-name" maxlength="60" placeholder="Deckname (optional)">
+                <button id="btn-deck-load" class="primary">Deck laden</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="deck-progress" class="muted" hidden></div>
+        <div id="deck-chosen" hidden></div>
+      </div>
     </section>
   </main>
 
@@ -72,6 +95,9 @@
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/net.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/scryfall.js"></script>
+  <script src="js/deck.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

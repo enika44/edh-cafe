@@ -90,3 +90,36 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
 .topbar .tag { margin-left: auto; align-self: center; font-size: 12px; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 1px 10px; }
+
+/* ---------- Deckwahl ---------- */
+h3 { margin: 4px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.deck-panel h2 .ic { color: var(--accent); }
+.deck-panel { margin-top: 18px; }
+.deck-panel .two > div { display: flex; flex-direction: column; }
+.deck-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.deck-list button { width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.deck-list button .ic { color: var(--accent); grid-row: span 2; }
+.deck-list button small { grid-column: 2; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+textarea { font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; width: 100%; }
+textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.deck-form-row { display: flex; gap: 8px; margin-top: 8px; }
+.deck-form-row input { flex: 1; width: auto; }
+select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 280px; }
+
+.deck-chosen { display: flex; gap: 18px; align-items: flex-start; }
+.deck-cmd-imgs { display: flex; gap: 8px; flex: none; }
+.deck-cmd-imgs img, .card-placeholder { width: 200px; aspect-ratio: 488 / 680; border-radius: 10px; display: block; }
+.card-placeholder { border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center; }
+.deck-info { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.deck-title { font-size: 20px; font-weight: 700; }
+.warn-line { display: flex; gap: 6px; align-items: flex-start; color: var(--warn); font-size: 14px; }
+.warn-line .ic { margin-top: 3px; }
+.cmd-pick { display: flex; gap: 14px; flex-wrap: wrap; }
+.cmd-pick label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+
+.pdeck { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.pdeck.empty { min-height: 60px; justify-content: center; font-style: italic; }
+.pdeck-imgs { display: flex; gap: 4px; justify-content: center; }
+.pdeck-imgs img { width: 110px; aspect-ratio: 488 / 680; border-radius: 6px; }
+.pdeck-name { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
