@@ -89,5 +89,11 @@ Später (nicht Version 1): Chat und Spielprotokoll, Rückgängig, Zuschauer, Spi
   - **Gift:** pro Spieler in der Spielerliste (`poison`, Nachricht `poison {delta}`, 0–99), eigene Zeile `− 💧n +` in der unteren Leiste, beim Gegner im Kopf, sobald > 0. „Spiel beenden“ setzt Gift auf 0.
   - **Commander-Schaden:** im Kopf jedes Gegners je Commander ein Zähler ⚔ n = Schaden, den **ich** von diesem Commander bekommen habe (`game.dmg[opfer][commander-iid]`, Aktion `cmdDmg {cmd, d}`). Klick +1, Rechtsklick −1, ab 21 rot. **+1 Commander-Schaden zieht automatisch 1 Leben ab** (−1 gibt es zurück), in `net.js` `act()`.
   - Doppelklick auf den eigenen Commander spielt ihn aus (wie Handkarten).
-- Nächste Etappe: 6 (Bibliothek-Aktionen), danach Vorschläge für den Feinschliff (Nutzer nannte z. B. Storm-Zähler).
+- 2026-12-02: **Etappe 6 (Bibliothek-Aktionen) gebaut**, mit 2 Spielern geprüft. Alles im Rechtsklick-Menü der Bibliothek bzw. einer Handkarte:
+  - **Oberste n ansehen (Scry/Surveil):** Aktion `peek {n}` → nur der Besitzer bekommt `libTop`; Fenster mit Reihenfolge (◀ ▶) und Ziel je Karte (Oben/Unten/Hand/Friedhof), „Fertig“ = `arrange {top, bottom, hand, grave}`, „Abbrechen“ = `peekEnd`.
+  - **Bibliothek durchsuchen (Tutor):** `search` → Besitzer bekommt `libAll` (alphabetisch, damit die Reihenfolge nichts verrät), Fenster mit Namensfilter, Karte anklicken = normales Kartenmenü (Hand, Spielfeld …), „Fertig“ mit Haken „danach mischen“ = `searchEnd {shuffle}`.
+  - **Mulligan:** Hand zurück, mischen, 7 neue (`mulligan`); unter die Bibliothek legt man danach selbst (London). Anzahl sieht man im Gegnerkopf.
+  - **Allen zeigen:** Handkarte, ganze Hand oder oberste Bibliothekskarte (`reveal {iids|top}`) → bei allen erscheint ein Fenster „X zeigt allen“ (`view.reveal` mit laufender Nummer, jeder Browser zeigt es einmal).
+  - Gegner sehen im Kopf, wenn jemand „durchsucht Bibliothek“ oder „schaut oberste n an“.
+- **Version 1 ist damit inhaltlich komplett.** Nächster Schritt: Vorschläge für den Feinschliff (Nutzer nannte z. B. Storm-Zähler).
 - Hinweis aus dem Code-Wissen (nicht geprüft): PeerJS 1.5 bringt in seiner Grundeinstellung neben Google-STUN auch eigene kostenlose TURN-Weiterleitungen mit. Das könnte das Router-Risiko abmildern; wie zuverlässig die sind, ist unbekannt. Der Test zeigt es pro Spieler („über Umweg“).

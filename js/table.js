@@ -143,6 +143,8 @@ OG.table = (function () {
           <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('skull')} ${z.graveyard.length}</button>
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
         </span>
+        ${z.looking ? `<span class="opp-looking">${OG.icon(z.looking === 'search' ? 'search' : 'eye')} ${z.looking === 'search' ? 'durchsucht Bibliothek' : `schaut oberste ${z.peekN} an`}</span>` : ''}
+        ${z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mulligan ×${z.mulligans}</span>` : ''}
         ${cmdDamageChips(pid, z)}
         ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('droplet')} ${p.poison}</span>` : ''}
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
@@ -180,6 +182,7 @@ OG.table = (function () {
       root.innerHTML = opps + '<div class="panel muted">Du schaust zu (kein Deck beim Spielstart).</div>';
       fitMini(root);
       renderPile();
+      renderReveal();
       return;
     }
     const me = byId.get(meId) || { life: 0 };
@@ -227,6 +230,8 @@ OG.table = (function () {
       </div>`;
     fitMini(root);
     renderPile();
+    renderLib();
+    renderReveal();
   }
 
   // ---------------------------------------------------------------------------
@@ -249,6 +254,104 @@ OG.table = (function () {
       <div class="pile-cards">${list.slice().reverse().map((c) => card(c, own ? zone : null)).join('') || '<span class="muted">leer</span>'}</div>
     </div>`;
     box.hidden = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Etappe 6: Bibliothek ansehen (Scry/Surveil), durchsuchen (Tutor), gezeigte Karten
+  // ---------------------------------------------------------------------------
+  const DEST = { top: 'Oben', bottom: 'Unten', hand: 'Hand', grave: 'Friedhof' };
+
+  function modal(id) {
+    let m = document.getElementById(id);
+    if (!m) { m = document.createElement('div'); m.id = id; m.className = 'pile-modal'; document.body.appendChild(m); }
+    return m;
+  }
+  const dropModal = (id) => { const m = document.getElementById(id); if (m) m.remove(); };
+
+  function renderLib() {
+    const z = st.view && st.view.zones[st.meId];
+    // oberste n ansehen
+    if (z && z.libTop) {
+      const key = z.libTop.map((c) => c.iid).join(',');
+      if (!st.peek || st.peek.key !== key) st.peek = { key, order: z.libTop.map((c) => c.iid), dest: {} };
+      const byIid = new Map(z.libTop.map((c) => [c.iid, c]));
+      const m = modal('lib-modal');
+      m.innerHTML = `<div class="pile-dialog lib-dialog">
+        <div class="pile-dialog-head"><h2>${OG.icon('eye')} Oberste ${z.libTop.length} Karte${z.libTop.length > 1 ? 'n' : ''} deiner Bibliothek</h2></div>
+        <div class="muted small">Links = ganz oben. Für jede Karte wählen, wohin sie kommt; Reihenfolge mit ◀ ▶ ändern. Nur du siehst diese Karten.</div>
+        <div class="peek-cards">${st.peek.order.map((iid, i) => {
+          const d = st.peek.dest[iid] || 'top';
+          return `<div class="peek-item">
+            ${card(byIid.get(iid))}
+            <div class="peek-move"><button data-pm="${i}:-1" ${i ? '' : 'disabled'}>◀</button><span>${i + 1}.</span><button data-pm="${i}:1" ${i < st.peek.order.length - 1 ? '' : 'disabled'}>▶</button></div>
+            <div class="peek-dest">${Object.entries(DEST).map(([k, l]) => `<button data-pd="${esc(iid)}:${k}" class="${d === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          </div>`;
+        }).join('')}</div>
+        <div class="lib-foot"><button data-pcancel>Abbrechen (alles bleibt oben)</button><button data-pdone class="primary">Fertig</button></div>
+      </div>`;
+    } else if (z && z.libAll) {
+      // durchsuchen
+      const f = (st.libFilter || '').toLowerCase();
+      const list = z.libAll.filter((c) => !f || c.name.toLowerCase().includes(f));
+      const m = modal('lib-modal');
+      const had = m.querySelector('#lib-filter');
+      const caret = had && document.activeElement === had ? had.selectionStart : null;
+      m.innerHTML = `<div class="pile-dialog lib-dialog">
+        <div class="pile-dialog-head"><h2>${OG.icon('search')} Bibliothek durchsuchen (${z.libAll.length} Karten)</h2></div>
+        <div class="token-form"><input id="lib-filter" placeholder="Name filtern …" value="${esc(st.libFilter || '')}" autocomplete="off"></div>
+        <div class="muted small">Karte anklicken = Menü (Hand, Spielfeld, Friedhof …). Nur du siehst die Karten, die anderen sehen, dass du suchst.</div>
+        <div class="pile-cards">${list.map((c) => card(c, 'library')).join('') || '<span class="muted">nichts gefunden</span>'}</div>
+        <div class="lib-foot"><label><input type="checkbox" id="lib-shuffle" checked> danach mischen</label><button data-sdone class="primary">Fertig</button></div>
+      </div>`;
+      const inp = m.querySelector('#lib-filter');
+      if (caret !== null || !had) { inp.focus(); if (caret !== null) inp.setSelectionRange(caret, caret); }
+    } else {
+      dropModal('lib-modal');
+      st.peek = null;
+    }
+  }
+
+  function initLib() {
+    document.addEventListener('click', (e) => {
+      const m = e.target.closest('#lib-modal');
+      if (!m) return;
+      const pm = e.target.closest('button[data-pm]');
+      if (pm) {
+        const [i, d] = pm.dataset.pm.split(':').map(Number);
+        const o = st.peek.order, j = i + d;
+        [o[i], o[j]] = [o[j], o[i]];
+        renderLib();
+        return;
+      }
+      const pd = e.target.closest('button[data-pd]');
+      if (pd) { const [iid, k] = pd.dataset.pd.split(':'); st.peek.dest[iid] = k; renderLib(); return; }
+      if (e.target.closest('[data-pcancel]')) { st.act({ a: 'peekEnd' }); return; }
+      if (e.target.closest('[data-pdone]')) {
+        const by = (k) => st.peek.order.filter((iid) => (st.peek.dest[iid] || 'top') === k);
+        st.act({ a: 'arrange', top: by('top'), bottom: by('bottom'), hand: by('hand'), grave: by('grave') });
+        return;
+      }
+      if (e.target.closest('[data-sdone]')) { st.act({ a: 'searchEnd', shuffle: m.querySelector('#lib-shuffle').checked }); return; }
+      const c = e.target.closest('.card.own[data-zone="library"]');
+      if (c) openMenu(e.clientX, e.clientY, cardMenu(c.dataset.iid, 'library'));
+    });
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'lib-filter') { st.libFilter = e.target.value; renderLib(); }
+    });
+  }
+
+  // Karten, die jemand allen zeigt: jeder Browser blendet sie einmal ein
+  function renderReveal() {
+    const r = st.view && st.view.reveal;
+    if (st.revealSeen === undefined) { st.revealSeen = r ? r.id : 0; return; }   // beim (Wieder-)Beitreten Altes nicht erneut zeigen
+    if (!r || r.id === st.revealSeen || !r.cards.length) return;
+    const who = r.by === st.meId ? 'Du zeigst' : `${esc((st.players.find((p) => p.id === r.by) || {}).name || '?')} zeigt`;
+    const m = modal('reveal-modal');
+    m.innerHTML = `<div class="pile-dialog reveal-dialog">
+      <div class="pile-dialog-head"><h2>${OG.icon('megaphone')} ${who} allen${r.top ? ' (oberste Bibliothekskarte)' : ''}:</h2><button data-rclose>OK</button></div>
+      <div class="pile-cards">${r.cards.map((c) => card(c)).join('')}</div>
+    </div>`;
+    m.onclick = (e) => { if (e.target.closest('[data-rclose]') || e.target === m) { st.revealSeen = r.id; m.remove(); } };
   }
 
   // ---------------------------------------------------------------------------
@@ -305,6 +408,10 @@ OG.table = (function () {
       items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
       if (dfc && dfc.morph) items.push({ label: `Als ${dfc.morph === 'disguise' ? 'Disguise' : 'Morph'} ausspielen (verdeckt 2/2)`, icon: 'drama', run: () => playFaceDown(iid) });
     }
+    if (zone === 'hand') {
+      items.push({ label: 'Allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', iids: [iid] }) },
+        { label: 'Ganze Hand allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', iids: (st.view.zones[st.meId].hand || []).map((c) => c.iid) }) }, '-');
+    }
     if (zone !== 'hand') items.push({ label: 'Auf die Hand', icon: 'hand', run: moveTo('hand') });
     if (zone !== 'graveyard') items.push({ label: 'In den Friedhof', icon: 'skull', run: moveTo('graveyard') });
     if (zone !== 'exile') items.push({ label: 'Ins Exil', icon: 'ban', run: moveTo('exile') });
@@ -329,6 +436,16 @@ OG.table = (function () {
         if (n > 0) act({ a: 'draw', n });
       } },
       '-',
+      { label: 'Oberste Karten ansehen (Scry/Surveil) …', icon: 'eye', run: () => {
+        const n = parseInt(prompt('Wie viele oberste Karten ansehen?', '1'), 10);
+        if (n > 0) act({ a: 'peek', n });
+      } },
+      { label: 'Bibliothek durchsuchen …', icon: 'search', run: () => { st.libFilter = ''; act({ a: 'search' }); } },
+      { label: 'Oberste Karte allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', top: true }) },
+      { label: 'Mulligan (Hand neu ziehen) …', icon: 'refresh', run: () => {
+        if (confirm('Mulligan: Hand in die Bibliothek mischen und 7 neue Karten ziehen?\n(Danach legst du selbst die passende Anzahl Karten unter die Bibliothek – im Commander ist der erste Mulligan meist frei.)')) act({ a: 'mulligan' });
+      } },
+      '-',
       { label: 'Oberste Karte manifestieren (verdeckt 2/2)', icon: 'eye-off', run: () => act({ a: 'manifest', kind: 'manifest', ...freeMainSpot() }) },
       { label: 'Oberste Karte cloaken (verdeckt 2/2, Ward 2)', icon: 'venetian-mask', run: () => act({ a: 'manifest', kind: 'cloak', ...freeMainSpot() }) },
       '-',
@@ -339,8 +456,8 @@ OG.table = (function () {
   function findCard(iid) {
     const z = st.view && st.view.zones[st.meId];
     if (!z) return null;
-    for (const k of ['hand', 'battlefield', 'graveyard', 'exile', 'command']) {
-      const c = (z[k] || []).find((x) => x.iid === iid);
+    for (const k of ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'libAll', 'libTop']) {
+      const c = (Array.isArray(z[k]) ? z[k] : []).find((x) => x.iid === iid);
       if (c) return c;
     }
     return null;
@@ -495,6 +612,7 @@ OG.table = (function () {
   // ---------------------------------------------------------------------------
   function initInteractions(act) {
     st.act = act;
+    initLib();
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
 
     document.addEventListener('pointerdown', (e) => {
@@ -598,7 +716,7 @@ OG.table = (function () {
     });
 
     document.addEventListener('contextmenu', (e) => {
-      if (!e.target.closest('#table, #pile-modal')) return;
+      if (!e.target.closest('#table, #pile-modal, #lib-modal')) return;
       const ctr = e.target.closest('.ctr.own');
       if (ctr) { e.preventDefault(); act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: -1 }); return; }
       const dmg = e.target.closest('button[data-cmd]');
@@ -626,7 +744,7 @@ OG.table = (function () {
     document.addEventListener('mouseover', (e) => {
       if (document.body.classList.contains('dragging')) return;
       const el = e.target.closest('.card[data-img]');
-      if (!el || !el.dataset.img || !el.closest('#table, #pile-modal, #token-modal')) return;
+      if (!el || !el.dataset.img || !el.closest('#table, #pile-modal, #token-modal, #lib-modal, #reveal-modal')) return;
       const backImg = el.dataset.back;
       box.innerHTML = `<img src="${esc(el.dataset.img)}" alt="">` + (backImg ? `<img src="${esc(backImg)}" alt="">` : '');
       box.classList.toggle('left', e.clientX > window.innerWidth / 2);   // Vorschau auf der anderen Seite als die Maus
@@ -638,7 +756,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; renderPile(); closeMenu(); closeTokens(); closeFace(); }
+  function reset() { st.openPile = null; renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();

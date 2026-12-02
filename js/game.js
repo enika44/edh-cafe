@@ -70,6 +70,10 @@ OG.game = (function () {
   //   { a: 'copy', iid, x, y }              – Kopie einer Spielfeldkarte als Spielstein (Klon-Effekte)
   //   { a: 'counter', iid, kind, d }        – Marke +1/−1 (kind z. B. '+1/+1', '-1/-1', 'Ladung' oder eigener Name)
   //   { a: 'cmdDmg', cmd, d }               – erhaltenen Commander-Schaden +1/−1 (Leben passt net.js an)
+  //   { a: 'peek', n } / { a: 'arrange', top, bottom, hand, grave } / { a: 'peekEnd' }  – oberste n ansehen und verteilen (Scry/Surveil)
+  //   { a: 'search' } / { a: 'searchEnd', shuffle }   – Bibliothek durchsuchen (Karten danach per move herausnehmen)
+  //   { a: 'mulligan' }                     – Hand zurück, mischen, 7 neue
+  //   { a: 'reveal', iids | top }           – Karten aus der Hand bzw. oberste Bibliothekskarte allen zeigen
   // Rückgabe: Text für das Spielprotokoll (später) oder null, wenn nichts passiert ist.
   // ---------------------------------------------------------------------------
   const clamp01 = (v) => Math.min(Math.max(Number(v) || 0, 0), 0.97);
@@ -233,6 +237,60 @@ OG.game = (function () {
         changed = true;
         break;
       }
+      // ----- Etappe 6: Bibliothek -----
+      case 'peek': {     // oberste n Karten ansehen (Scry/Surveil): nur der Besitzer bekommt sie zu sehen
+        const n = Math.min(Math.max(Math.trunc(Number(act.n)) || 1, 1), 20, z.library.length);
+        if (!n) return null;
+        z.peek = n; z.search = false;
+        changed = true;
+        break;
+      }
+      case 'arrange': {  // Ergebnis von „oberste n ansehen“: { top: [...], bottom: [...], hand: [...], grave: [...] }
+        if (!z.peek) return null;
+        const seen = z.library.slice(0, z.peek);
+        const lists = { top: [], bottom: [], hand: [], grave: [] };
+        const used = new Set();
+        for (const k of Object.keys(lists)) {
+          for (const iid of Array.isArray(act[k]) ? act[k] : []) {
+            if (seen.includes(iid) && !used.has(iid)) { lists[k].push(iid); used.add(iid); }
+          }
+        }
+        for (const iid of seen) if (!used.has(iid)) lists.top.push(iid);   // nicht zugeordnete bleiben oben
+        z.library = [...lists.top, ...z.library.slice(z.peek), ...lists.bottom];
+        z.hand.push(...lists.hand);
+        z.graveyard.push(...lists.grave);
+        z.peek = 0;
+        changed = true;
+        break;
+      }
+      case 'peekEnd':
+        if (!z.peek) return null;
+        z.peek = 0; changed = true;
+        break;
+      case 'search':     // Bibliothek durchsuchen (Tutor): Besitzer sieht alle Karten
+        z.search = true; z.peek = 0; changed = true;
+        break;
+      case 'searchEnd':
+        if (!z.search) return null;
+        z.search = false;
+        if (act.shuffle) z.library = shuffle(z.library);
+        changed = true;
+        break;
+      case 'mulligan': { // Hand zurück, mischen, 7 neue Karten (London-Mulligan: danach selbst Karten unter die Bibliothek legen)
+        z.library = shuffle(z.library.concat(z.hand));
+        z.hand = z.library.splice(0, OPENING_HAND);
+        z.mulligans = (z.mulligans || 0) + 1;
+        changed = true;
+        break;
+      }
+      case 'reveal': {   // Karten allen zeigen: { iids: [...] } aus der Hand oder { top: true } = oberste Bibliothekskarte
+        let iids = act.top ? z.library.slice(0, 1) : (Array.isArray(act.iids) ? act.iids : []).filter((iid) => z.hand.includes(iid));
+        iids = iids.slice(0, 20);
+        if (!iids.length) return null;
+        game.reveal = { id: (game.reveal ? game.reveal.id : 0) + 1, pid, iids, top: !!act.top };
+        changed = true;
+        break;
+      }
       case 'tax': {
         if (!own(act.iid) || !game.cards[act.iid].cmd) return null;
         const d = act.d > 0 ? 1 : -1;
@@ -254,6 +312,12 @@ OG.game = (function () {
       const z = game.zones[pid];
       zones[pid] = {
         library: z.library.length,
+        // Bibliothek ansehen/durchsuchen: Karten nur für den Besitzer; alle sehen, DASS geschaut wird
+        looking: z.search ? 'search' : z.peek ? 'peek' : null,
+        peekN: z.peek || 0,
+        mulligans: z.mulligans || 0,
+        libTop: pid === viewer && z.peek ? z.library.slice(0, z.peek).map((iid) => pub(game, iid)) : undefined,
+        libAll: pid === viewer && z.search ? z.library.map((iid) => pub(game, iid)).sort((a, b) => a.name.localeCompare(b.name)) : undefined,
         hand: pid === viewer ? z.hand.map((iid) => pub(game, iid)) : z.hand.length,
         // Verdeckte Karten: Gegner erfahren nur, dass dort eine verdeckte Karte liegt – Name und Bild werden nicht verschickt
         battlefield: z.battlefield.map((b) => {
@@ -266,7 +330,9 @@ OG.game = (function () {
         command: z.command.map((iid) => pub(game, iid)),
       };
     }
-    return { v: game.v, order: game.order, zones, dmg: game.dmg || {} };
+    // zuletzt allen gezeigte Karten (jeder Browser blendet sie einmal ein)
+    const reveal = game.reveal ? { id: game.reveal.id, by: game.reveal.pid, top: game.reveal.top, cards: game.reveal.iids.filter((iid) => game.cards[iid]).map((iid) => pub(game, iid)) } : null;
+    return { v: game.v, order: game.order, zones, dmg: game.dmg || {}, reveal };
   }
 
   return { create, viewFor, apply, ZONES };
