@@ -365,3 +365,14 @@ body.in-game .bf-small .bf-lands { height: 50px; }
 .opp-cmd .card.art { --cw: 50px; }
 /* Gegnerfeld mit Platz für zwei Kartenreihen (Nutzerwunsch): oben 92 px (= MINI_MAIN_H in table.js) + Länderreihe 50 px */
 body.in-game .bf-small { height: 142px; }
+
+/* ---------- Gegneransicht: Kartenkopf statt Quadrat, Karten der Reihe nach ohne Überlappung (Nutzerwunsch) ---------- */
+.card.art { aspect-ratio: 488 / 380; border-radius: 4px; }
+.card.art img { object-fit: cover; object-position: top; }
+.bf-small .card.art { --cw: var(--mini-cw, 52px); }
+.bf-small .bf-zone { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 3px; padding: 3px; }
+.bf-small .bf-lands { flex-wrap: nowrap; align-items: center; overflow: hidden; }
+.bf-small .bf-slot.flow { position: static; margin: 0; transform: none; transition: none; }
+.bf-small .bf-slot.flow.tapped { transform: rotate(90deg) scale(.78); }   /* getappt: quer, aber nicht höher als die Reihe */
+.bf-small .crowded .bf-slot.flow:not(:last-child) { margin-right: var(--mini-shift, 0px); }
+.opp-cmd .card.art { --cw: 52px; }

@@ -25,9 +25,6 @@ OG.table = (function () {
     manifest: { label: 'Manifest', icon: 'eye-off', img: 'https://cards.scryfall.io/normal/front/0/1/01104ab1-84e1-4c78-853d-637c6554bdf9.jpg' },  // tdsk/18
     cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' },    // tmkm/21
   };
-  // Gegnerfelder: Quadratgröße, Höhe des oberen Bereichs (zwei Reihen) – passend zu style.css (.bf-small);
-  // MINI_SCALE_Y: angenommene Feldhöhe beim Besitzer (≈ 460 px) × 40/86 → zweite Kartenreihe des Besitzers landet in der zweiten Reihe
-  const MINI_CARD = 40, MINI_MAIN_H = 92, MINI_SCALE_Y = 214;
   const LAND_X0 = 46; // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
@@ -37,13 +34,14 @@ OG.table = (function () {
   const back = () => `<div class="card back">${OG.icon('coffee')}</div>`;
 
   // zone: nur bei eigenen Karten gesetzt → macht sie bedienbar
-  // art: true = nur das Artwork als kleines Quadrat (Gegneransicht, spart Platz); Vorschau zeigt trotzdem die ganze Karte
+  // art: true = „Kartenkopf“ (oberer Teil der Karte: Rahmen, Name, Artwork) für die Gegneransicht – spart Platz;
+  // die Vorschau beim Darüberfahren zeigt trotzdem die ganze Karte
   function card(c, zone, art) {
     if (!c) return '';
     if (art && !c.faceDown) {
-      const full = c.flipped && c.back ? { img: c.back, back: c.img, art: c.artBack || c.back } : { img: c.img, back: c.back, art: c.art || c.img };
+      const full = c.flipped && c.back ? { img: c.back, back: c.img } : { img: c.img, back: c.back };
       const tax = c.cmd && c.tax ? `<span class="tax">+${c.tax * 2}</span>` : '';
-      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.art ? `<img src="${esc(full.art)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}</div>`;
+      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.img ? `<img src="${esc(full.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}</div>`;
     }
     if (art && c.faceDown) return card(c, zone).replace('class="card morph-token', 'class="card art morph-token');
     if (c.faceDown) {
@@ -67,15 +65,45 @@ OG.table = (function () {
   }
 
   function slots(list, own, area) {
+    if (!own) {
+      // Gegnerfeld: Karten der Reihe nach nebeneinander (Reihenfolge wie beim Besitzer: oben links → unten rechts),
+      // Größe passt fitMini() nach dem Zeichnen an, damit sich nichts überlappt
+      const sorted = list.slice().sort((a, b) => (area === 'land' ? 0 : Math.round(a.y * 10) - Math.round(b.y * 10)) || a.x - b.x);
+      return sorted.map((c) => `<div class="bf-slot flow${c.tapped ? ' tapped' : ''}">${card(c, null, true)}</div>`).join('');
+    }
     return list.map((c) => {
       const x = Math.min(Math.max(Number(c.x) || 0, 0), 1), y = Math.min(Math.max(Number(c.y) || 0, 0), 1);
-      // Länder senkrecht mittig in ihrer Reihe. In den kleinen Gegnerfeldern Position so einpassen, dass das 40-px-Quadrat ganz sichtbar bleibt.
-      // Senkrecht im Gegnerfeld maßstäblich verkleinert (Quadrat 40 px statt Karte 86 px), damit Kartenreihen getrennt bleiben;
-      // Platz für zwei Reihen, tiefere Reihen liegen auf der zweiten.
-      const top = area === 'land' ? 'top:50%' : own ? `top:${(y * 100).toFixed(2)}%` : `top:${Math.min(Math.round(y * MINI_SCALE_Y), MINI_MAIN_H - MINI_CARD - 2)}px`;
-      const left = own ? `left:${(x * 100).toFixed(2)}%` : `left:calc((100% - 40px) * ${x.toFixed(3)})`;
-      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="${left};${top}">${card(c, own ? 'battlefield' : null, !own)}</div>`;
+      const top = area === 'land' ? 'top:50%' : `top:${(y * 100).toFixed(2)}%`;   // Länder senkrecht mittig in ihrer Reihe
+      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="left:${(x * 100).toFixed(2)}%;${top}">${card(c, 'battlefield')}</div>`;
     }).join('');
+  }
+
+  // Gegnerfelder: Kartenkopf-Größe je Bereich so wählen, dass alle Karten ohne Überlappung passen
+  // (oben mehrere Reihen, Länder eine Reihe). Unter MINI_MIN px wird nicht weiter verkleinert, dann überlappen sie.
+  const MINI_MAX = 52, MINI_MIN = 30, MINI_GAP = 3, HEAD_RATIO = 380 / 488;   // Kartenkopf = obere 380 von 680 px der Karte
+  function fitMini(root) {
+    root.querySelectorAll('.bf-small .bf-zone').forEach((zone) => {
+      const n = zone.querySelectorAll('.bf-slot').length;
+      const W = zone.clientWidth - MINI_GAP * 2, H = zone.clientHeight - MINI_GAP * 2;
+      const oneRow = zone.classList.contains('bf-lands');
+      let w = MINI_MAX;
+      for (; w > MINI_MIN; w--) {
+        const cols = Math.floor((W + MINI_GAP) / (w + MINI_GAP));
+        const rows = oneRow ? 1 : Math.max(Math.floor((H + MINI_GAP) / (w * HEAD_RATIO + MINI_GAP)), 1);
+        if (cols * rows >= n) break;
+      }
+      if (oneRow) w = Math.min(w, Math.floor(H / HEAD_RATIO));   // Länderreihe: Höhe begrenzt die Größe
+      zone.style.setProperty('--mini-cw', w + 'px');
+      // passen trotz Mindestgröße nicht alle hin: in der Reihe zusammenschieben statt umbrechen
+      const cols = Math.floor((W + MINI_GAP) / (w + MINI_GAP));
+      const rows = oneRow ? 1 : Math.max(Math.floor((H + MINI_GAP) / (w * HEAD_RATIO + MINI_GAP)), 1);
+      const crowded = n > cols * rows;
+      zone.classList.toggle('crowded', crowded);
+      if (crowded) {
+        const per = Math.ceil(n / rows);   // Karten pro Reihe
+        zone.style.setProperty('--mini-shift', (Math.floor((W - per * w) / Math.max(per - 1, 1)) - MINI_GAP) + 'px');
+      }
+    });
   }
 
   // Spielfeld in zwei Bereiche: oben alles außer Ländern, unten die feste Länderreihe (je eigenes Koordinatensystem)
@@ -126,6 +154,7 @@ OG.table = (function () {
     const opps = `<div class="opps opps-${others.length}">${others.map((id) => opponent(id, byId.get(id) || { name: '?', life: 0, online: false }, view.zones[id])).join('')}</div>`;
     if (!seated) {
       root.innerHTML = opps + '<div class="panel muted">Du schaust zu (kein Deck beim Spielstart).</div>';
+      fitMini(root);
       renderPile();
       return;
     }
@@ -164,6 +193,7 @@ OG.table = (function () {
           ${pile(meId, 'exile', z.exile, 'ban', true)}
         </div>
       </div>`;
+    fitMini(root);
     renderPile();
   }
 
@@ -468,6 +498,7 @@ OG.table = (function () {
 
   // Große Vorschau beim Darüberfahren (für alle Karten mit Bild)
   function initPreview(box) {
+    window.addEventListener('resize', () => { const t = document.getElementById('table'); if (t && !t.hidden) fitMini(t); });
     document.addEventListener('mouseover', (e) => {
       if (document.body.classList.contains('dragging')) return;
       const el = e.target.closest('.card[data-img]');
