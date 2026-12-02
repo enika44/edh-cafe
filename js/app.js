@@ -10,12 +10,14 @@ window.OG = window.OG || {};
   let roomCode = null;
   let myDeck = null;      // fertiges Deck (OG.deck.build) oder null
   let deckBusy = false;
+  let last = {};          // letzter Stand vom Gastgeber: { players, meId, game }
 
   function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
 
   function show(view) {
     $('#view-start').hidden = view !== 'start';
     $('#view-room').hidden = view !== 'room';
+    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; last = {}; }
   }
 
   function message(text, kind) {
@@ -46,7 +48,25 @@ window.OG = window.OG || {};
       renderDeck();
       if (myDeck && myDeck.commanders.length) session.setDeck(OG.deck.forNetwork(myDeck));   // z. B. nach erneutem Beitreten
     },
-    onState(players, meId) { renderPlayers(players, meId); },
+    onState(players, meId, game) {
+      last = { players, meId, game };
+      const inGame = !!game;
+      $('#lobby').hidden = inGame;
+      $('#table').hidden = !inGame;
+      $('#btn-end').hidden = !(inGame && isHost);
+      if (!inGame) $('#preview').hidden = true;
+      document.body.classList.toggle('in-game', inGame);   // Spieltisch nutzt die volle Fensterbreite
+      renderPlayers(players, meId);
+      renderStart(players);
+      if (inGame) OG.table.render($('#table'), game, players, meId);
+    },
+    onNet(net) {
+      // Nur Verbindungswerte (alle 3 s) – im Vorraum anzeigen, am Spieltisch nicht neu zeichnen
+      if (!last.players || last.game) return;
+      const byId = new Map(net.map((n) => [n.id, n]));
+      last.players = last.players.map((p) => ({ ...p, ...(byId.get(p.id) || {}) }));
+      renderPlayers(last.players, last.meId);
+    },
     onError(text) {
       busy(false);
       if (session) { session.leave(); session = null; }
@@ -109,6 +129,20 @@ window.OG = window.OG || {};
     direkt: ['direkt', 'ok'],
     umweg: ['über Umweg', 'warn'],
   };
+
+  // „Spiel starten“ – nur der Gastgeber; es spielen alle verbundenen Spieler mit Deck mit
+  function renderStart(players) {
+    const online = players.filter((p) => p.online);
+    const ready = online.filter((p) => p.deck && p.deck.commanders.length);
+    const waiting = online.filter((p) => !(p.deck && p.deck.commanders.length)).map((p) => p.name);
+    $('#btn-start').hidden = !isHost;
+    $('#btn-start').disabled = !ready.length;
+    let hint;
+    if (!ready.length) hint = 'Sobald jemand ein Deck gewählt hat, kann der Gastgeber starten.';
+    else if (waiting.length) hint = `Noch ohne Deck: ${waiting.join(', ')} – wer beim Start kein Deck hat, schaut nur zu.`;
+    else hint = (ready.length === 1 ? 'Ein Spieler mit Deck (allein zum Ausprobieren).' : `Alle ${ready.length} haben ein Deck.`) + (isHost ? '' : ' Warte, bis der Gastgeber startet.');
+    $('#start-hint').textContent = hint;
+  }
 
   function renderPlayers(players, meId) {
     const online = players.filter((p) => p.online).length;
@@ -244,6 +278,19 @@ window.OG = window.OG || {};
       const link = inviteLink();
       navigator.clipboard.writeText(link).then(() => toast('Einladungslink kopiert.'), () => prompt('Link kopieren:', link));
     });
+    $('#btn-start').addEventListener('click', () => {
+      if (!session || !isHost) return;
+      const err = session.startGame();
+      if (err) toast(err);
+    });
+    $('#btn-end').addEventListener('click', () => {
+      if (session && isHost && confirm('Partie für alle beenden und zurück in den Vorraum? Der Spielstand geht verloren.')) session.endGame();
+    });
+    $('#table').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-d]');
+      if (b && session) session.changeLife(Number(b.dataset.d));
+    });
+    OG.table.initPreview($('#table'), $('#preview'));
     $('#players').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));

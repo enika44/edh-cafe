@@ -123,3 +123,88 @@ select { font: inherit; color: var(--text); background: var(--bg); border: 1px s
 .pdeck-imgs { display: flex; gap: 4px; justify-content: center; }
 .pdeck-imgs img { width: 110px; aspect-ratio: 488 / 680; border-radius: 6px; }
 .pdeck-name { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Vorraum: Start ---------- */
+.start-row { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; }
+
+/* ---------- Spieltisch ---------- */
+body.in-game main, body.in-game .topbar { max-width: none; }
+body.in-game { min-width: 1200px; }
+body.in-game .room-head { padding: 8px 14px; margin-bottom: 10px; }
+body.in-game .room-code { font-size: 20px; }
+body.in-game .room-role { display: none; }
+
+.table { display: flex; flex-direction: column; gap: 10px; }
+.zone-label { font-size: 12px; color: var(--muted); }
+
+/* Karten: Grundgröße über --cw (Kartenbreite), Seitenverhältnis wie echte Karten */
+.card { --cw: 90px; width: var(--cw); aspect-ratio: 488 / 680; border-radius: calc(var(--cw) * .05); overflow: hidden; background: var(--row-hover); position: relative; flex: none; user-select: none; }
+.card img { width: 100%; height: 100%; display: block; }
+.card .card-name { display: block; padding: 4px; font-size: 11px; }
+.card.empty { background: transparent; border: 1px dashed var(--line); }
+.card.back { background: linear-gradient(135deg, #4b2f86, #7a4fd0 55%, #2a1c4d); border: 2px solid #c6b0f5; display: flex; align-items: center; justify-content: center; color: #efe6ff; }
+.card.back .ic { width: 40%; height: 40%; }
+
+/* Gegner */
+.opps { display: grid; gap: 10px; }
+.opps-1 { grid-template-columns: 1fr; }
+.opps-2 { grid-template-columns: 1fr 1fr; }
+.opps-3 { grid-template-columns: 1fr 1fr 1fr; }
+.opps-0 { display: none; }
+.opp { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.opp.offline { opacity: .6; }
+.opp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.opp-life { font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.opp-life .ic { color: var(--error); }
+.opp-counts { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+.opp-counts span { display: inline-flex; align-items: center; gap: 4px; }
+.opp-body { display: flex; gap: 8px; }
+.opp-cmd { display: flex; flex-direction: column; gap: 4px; }
+.opp-cmd .card { --cw: 52px; }
+
+/* Spielfelder: Karten frei positioniert (Anteile der Feldgröße) */
+.bf { position: relative; flex: 1; background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 10px; min-width: 0; overflow: hidden; }
+.bf-small { height: 170px; }
+.bf-small .card { --cw: 44px; }
+.bf-big { min-height: 380px; }
+.bf-big .card { --cw: 86px; }
+.bf-slot { position: absolute; transform: translate(0, 0); transition: transform .15s; }
+.bf-slot.tapped { transform: rotate(90deg); }
+.bf-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; pointer-events: none; }
+
+/* Eigener Bereich */
+.me-area { display: flex; gap: 10px; }
+.me-side { width: 250px; flex: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.me-life .life { font-size: 40px; }
+.me-cmd { display: flex; gap: 6px; }
+.me-cmd .card { --cw: 80px; }
+.me-piles { display: flex; gap: 8px; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pile .card { --cw: 68px; }
+.pile-label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.pile-label b { color: var(--text); }
+
+/* Hand */
+.hand-area { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.hand { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px 4px; min-height: 160px; }
+.hand .card { --cw: 108px; transition: transform .12s; }
+.hand .card:hover { transform: translateY(-8px); }
+
+/* Große Kartenvorschau */
+.preview { position: fixed; top: 80px; right: 16px; z-index: 50; display: flex; gap: 8px; pointer-events: none; }
+.preview.left { right: auto; left: 16px; }
+.preview img { width: 300px; border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
+
+/* Spieltisch passt in die Fensterhöhe (Kopfzeilen schmaler, eigenes Feld füllt den Rest) */
+body.in-game .topbar { padding: 6px 16px; }
+body.in-game .topbar h1 { font-size: 18px; }
+body.in-game main { padding: 0 16px 10px; }
+body.in-game .table { height: calc(100vh - 118px); min-height: 640px; }
+body.in-game .opps { flex: none; }
+body.in-game .bf-small { height: 140px; }
+body.in-game .me-area { flex: 1; min-height: 0; }
+body.in-game .bf-big { min-height: 0; }
+body.in-game .me-side { overflow-y: auto; }
+body.in-game .hand-area { flex: none; padding: 4px 10px; }
+body.in-game .hand { min-height: 0; padding-top: 10px; }
+body.in-game .hand .card { --cw: 96px; }

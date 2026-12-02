@@ -4,7 +4,7 @@
 // der Gastgeber wendet sie an und schickt allen den neuen Stand.
 //
 // Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, deck {deck}, pong {ts}
-// Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players}, reject {reason}, ping {ts}
+// Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players, game}, net {net}, reject {reason}, ping {ts}
 window.OG = window.OG || {};
 
 (function () {
@@ -75,20 +75,31 @@ window.OG = window.OG || {};
   // ---------------------------------------------------------------------------
   // Gastgeber
   // ---------------------------------------------------------------------------
-  // cb: { onOpen(code), onState(players, meId), onError(text), onInfo(text) }
+  // cb: { onOpen(code), onState(players, meId, gameView), onNet(net), onError(text), onInfo(text) }
   OG.host = function (name, cb) {
     const me = { id: 'host', name, life: START_LIFE, online: true, host: true, route: 'selbst', ms: null };
     const players = [me];
     const conns = new Map();   // playerId → DataConnection
     let peer, code, tries = 0, pingTimer = null, closed = false;
+    let game = null;           // Spielstand (OG.game) oder null = Vorraum
 
     const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
       deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
     function broadcast() {
-      const state = { t: 'state', players: pub() };
-      conns.forEach((c) => { if (c.open) c.send(state); });
-      cb.onState(pub(), me.id);
+      const list = pub();
+      conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: game ? OG.game.viewFor(game, pid) : null }); });
+      cb.onState(list, me.id, game ? OG.game.viewFor(game, me.id) : null);
     }
+
+    // Spiel starten: alle verbundenen Spieler mit Deck nehmen teil
+    function startGame() {
+      const seats = players.filter((p) => p.online && p.deck && p.deck.commanders.length);
+      if (!seats.length) return 'Noch niemand hat ein Deck gewählt.';
+      game = OG.game.create(seats);
+      broadcast();
+      return null;
+    }
+    function endGame() { game = null; players.forEach((p) => { p.life = START_LIFE; }); broadcast(); }
 
     function start() {
       code = randomCode();
@@ -162,18 +173,26 @@ window.OG = window.OG || {};
       if (d === null) { p.deck = null; broadcast(); return; }
       if (!d || typeof d !== 'object' || !Array.isArray(d.cards) || !Array.isArray(d.commanders)) return;
       if (d.cards.length > 250 || d.commanders.length > 2) return;
-      const cards = d.cards.filter((c) => c && okId(c.id) && Number.isInteger(c.qty) && c.qty > 0 && c.qty < 100);
+      const cardOf = (c) => ({ id: c.id, qty: c.qty, name: String(c.name || '').slice(0, 150), img: okUrl(c.img) ? c.img || null : null, back: okUrl(c.back) ? c.back || null : null });
+      const cards = d.cards.filter((c) => c && okId(c.id) && Number.isInteger(c.qty) && c.qty > 0 && c.qty < 100).map((c) => cardOf(c));
       const commanders = d.commanders.filter((c) => c && okId(c.id) && okUrl(c.img) && okUrl(c.imgSmall))
-        .map((c) => ({ id: c.id, name: String(c.name || '').slice(0, 150), img: c.img || null, imgSmall: c.imgSmall || null }));
+        .map((c) => ({ ...cardOf(c), qty: 1, imgSmall: c.imgSmall || null }));
       const total = Math.min(Math.trunc(Number(d.total)) || 0, 999);
       p.deck = { name: String(d.name || 'Deck').slice(0, 60), commanders, cards, total };
       broadcast();
     }
 
+    // Nur die Verbindungswerte verschicken (klein, ohne Spielstand)
+    function sendNet() {
+      const net = players.map((p) => ({ id: p.id, ms: p.ms, route: p.route, online: p.online }));
+      conns.forEach((c) => { if (c.open) c.send({ t: 'net', net }); });
+      cb.onNet(net);
+    }
+
     // Alle 3 Sekunden Laufzeit messen (Hin und zurück), Ergebnis mit dem nächsten Stand verteilen
     pingTimer = setInterval(() => {
       conns.forEach((c) => { if (c.open) c.send({ t: 'ping', ts: performance.now() }); });
-      if (conns.size) broadcast();
+      if (conns.size) sendNet();
     }, 3000);
 
     try { start(); } catch (e) { cb.onError(e.message); }
@@ -181,6 +200,8 @@ window.OG = window.OG || {};
     return {
       changeLife: (delta) => changeLife(me, delta),
       setDeck: (deck) => setDeck(me, deck),
+      startGame,
+      endGame,
       leave() { closed = true; clearInterval(pingTimer); if (peer) peer.destroy(); },
     };
   };
@@ -188,7 +209,7 @@ window.OG = window.OG || {};
   // ---------------------------------------------------------------------------
   // Mitspieler
   // ---------------------------------------------------------------------------
-  // cb: { onOpen(code), onState(players, meId), onError(text), onInfo(text), onClosed(text) }
+  // cb: { onOpen(code), onState(players, meId, gameView), onNet(net), onError(text), onInfo(text), onClosed(text) }
   OG.join = function (code, name, cb) {
     let peer, conn, meId = null, closed = false, timer, pendingDeck;
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
@@ -206,7 +227,8 @@ window.OG = window.OG || {};
           if (pendingDeck !== undefined) conn.send({ t: 'deck', deck: pendingDeck });   // schon gewähltes Deck nachreichen
           return;
         }
-        if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId); return; }
+        if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId, msg.game || null); return; }
+        if (msg.t === 'net') { if (meId) cb.onNet(msg.net); return; }
         if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
         if (msg.t === 'reject') { fail(msg.reason); return; }
       });

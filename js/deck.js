@@ -72,13 +72,14 @@ OG.deck = (function () {
     };
   }
 
-  // Was an den Gastgeber geht: alle Karten als Scryfall-IDs (Bibliothek) + Commander. Bilder lädt später jeder selbst.
+  // Was an den Gastgeber geht: alle Karten (Scryfall-ID, Name, Bild-Adressen) + Commander. Die Bilder selbst lädt jeder Browser direkt von Scryfall.
   function forNetwork(deck) {
     const cmdIds = new Set(deck.commanders.map((c) => c.id));
     return {
       name: deck.name.slice(0, 60),
-      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall })),
-      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty })).filter((r) => r.qty > 0),
+      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack })),
+      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack }))
+        .filter((r) => r.qty > 0),
       total: deck.total,
     };
   }
