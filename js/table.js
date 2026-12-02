@@ -134,7 +134,8 @@ OG.table = (function () {
 
   function opponent(pid, p, z) {
     const hand = typeof z.hand === 'number' ? z.hand : z.hand.length;
-    return `<div class="opp${p.online ? '' : ' offline'}">
+    const active = st.view.turn && st.view.turn.pid === pid;
+    return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}">
       <div class="opp-head">
         <span class="pname">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>
         <span class="opp-counts">
@@ -145,6 +146,7 @@ OG.table = (function () {
         </span>
         ${z.looking ? `<span class="opp-looking">${OG.icon(z.looking === 'search' ? 'search' : 'eye')} ${z.looking === 'search' ? 'durchsucht Bibliothek' : `schaut oberste ${z.peekN} an`}</span>` : ''}
         ${z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mulligan ×${z.mulligans}</span>` : ''}
+        ${statusChips(pid)}
         ${cmdDamageChips(pid, z)}
         ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('droplet')} ${p.poison}</span>` : ''}
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
@@ -182,6 +184,7 @@ OG.table = (function () {
       root.innerHTML = opps + '<div class="panel muted">Du schaust zu (kein Deck beim Spielstart).</div>';
       fitMini(root);
       renderPile();
+      renderTurnBar();
       renderReveal();
       return;
     }
@@ -192,7 +195,7 @@ OG.table = (function () {
       <div class="me-area">
         <div class="bf bf-big">${battlefield(z.battlefield, true)}</div>
       </div>
-      <div class="me-bar">
+      <div class="me-bar${view.turn && view.turn.pid === meId ? ' active' : ''}">
         <div class="bar-block me-stats">
           <div class="me-life" title="Deine Lebenspunkte">
             <button data-d="-5" title="5 Leben weniger">−5</button>
@@ -212,6 +215,7 @@ OG.table = (function () {
           <div class="me-buttons">
             <button data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')} Ziehen</button>
             <button data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')} Enttappen</button>
+            <button data-ui="more" title="Energie, Erfahrung, Monarch, Initiative">${OG.icon('ellipsis')}</button>
           </div>
         </div>
         <div class="bar-block me-cmd" data-drop="command" title="Commander-Zone">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
@@ -232,6 +236,7 @@ OG.table = (function () {
     renderPile();
     renderLib();
     renderReveal();
+    renderTurnBar();
   }
 
   // ---------------------------------------------------------------------------
@@ -338,6 +343,101 @@ OG.table = (function () {
     document.addEventListener('input', (e) => {
       if (e.target.id === 'lib-filter') { st.libFilter = e.target.value; renderLib(); }
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Feinschliff: Zugleiste (oben in der Raumleiste), Status-Plaketten, Würfel, „Mehr“-Menü
+  // ---------------------------------------------------------------------------
+  const nameOf = (pid) => (st.players.find((p) => p.id === pid) || {}).name || '?';
+
+  // Monarch, Initiative, Energie, Erfahrung eines Spielers als kleine Plaketten
+  function statusChips(pid) {
+    const v = st.view || {};
+    const pc = (v.pc || {})[pid] || {};
+    const out = [];
+    if (v.monarch === pid) out.push(`<span class="st-chip gold" title="Monarch: zieht am Ende des Zuges eine Karte">${OG.icon('crown')} Monarch</span>`);
+    if (v.initiative === pid) out.push(`<span class="st-chip gold" title="Hat die Initiative (Undercity)">${OG.icon('castle')} Initiative</span>`);
+    if (pc.energy) out.push(`<span class="st-chip" title="Energie">${OG.icon('zap')} ${pc.energy}</span>`);
+    if (pc.exp) out.push(`<span class="st-chip" title="Erfahrung">${OG.icon('star')} ${pc.exp}</span>`);
+    return out.join('');
+  }
+
+  function renderTurnBar() {
+    const bar = document.getElementById('turn-bar');
+    if (!bar) return;
+    const v = st.view;
+    if (!v || !v.turn) { bar.innerHTML = ''; return; }
+    const mine = v.turn.pid === st.meId;
+    const me = st.players.find((p) => p.id === st.meId) || {};
+    const activeP = st.players.find((p) => p.id === v.turn.pid) || {};
+    const canPass = mine || (me.host && !activeP.online);   // Gastgeber darf weitergeben, wenn der aktive Spieler weg ist
+    const own = statusChips(st.meId);
+    bar.innerHTML = `
+      <span class="tb-turn${mine ? ' mine' : ''}">Zug ${v.turn.n} · ${mine ? '<b>Du bist dran</b>' : `<b>${esc(nameOf(v.turn.pid))}</b> ist dran`}</span>
+      ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
+      <span class="tb-storm" title="Storm-Zähler: Zauber in diesem Zug (setzt sich beim Zugwechsel zurück)">Storm <button data-tb="storm-">−</button><b>${v.storm || 0}</b><button data-tb="storm+">+</button></span>
+      <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
+      ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}`;
+    // Würfelergebnis einmal einblenden
+    const r = v.roll;
+    if (st.rollSeen === undefined) st.rollSeen = r ? r.id : 0;
+    else if (r && r.id !== st.rollSeen) {
+      st.rollSeen = r.id;
+      const self = r.pid === st.meId;
+      const what = self
+        ? { d6: 'würfelst W6', d20: 'würfelst W20', coin: 'wirfst eine Münze', first: 'lost den Startspieler aus' }[r.kind]
+        : { d6: 'würfelt W6', d20: 'würfelt W20', coin: 'wirft eine Münze', first: 'lost den Startspieler aus' }[r.kind];
+      const res = r.kind === 'first' ? (r.result === st.meId ? 'du beginnst' : `${esc(nameOf(r.result))} beginnt`) : esc(r.result);
+      showToast(`${OG.icon('dices')} <span>${self ? 'Du' : esc(nameOf(r.pid))} ${what}: <b>${res}</b></span>`);
+    }
+  }
+
+  function showToast(html) {
+    let t = document.getElementById('table-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'table-toast'; t.className = 'table-toast'; document.body.appendChild(t); }
+    t.innerHTML = html;
+    t.hidden = false;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => { t.hidden = true; }, 6000);
+  }
+
+  function initTurnBar() {
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#turn-bar [data-tb]');
+      if (!b) return;
+      const k = b.dataset.tb;
+      if (k === 'end') st.act({ a: 'endTurn' });
+      else if (k === 'storm+') st.act({ a: 'storm', d: 1 });
+      else if (k === 'storm-') st.act({ a: 'storm', d: -1 });
+      else if (k === 'dice') {
+        const r = b.getBoundingClientRect();
+        openMenu(r.left, r.bottom + 4, [
+          { label: 'W6 würfeln', icon: 'dices', run: () => st.act({ a: 'roll', kind: 'd6' }) },
+          { label: 'W20 würfeln', icon: 'dices', run: () => st.act({ a: 'roll', kind: 'd20' }) },
+          { label: 'Münze werfen', icon: 'dices', run: () => st.act({ a: 'roll', kind: 'coin' }) },
+          '-',
+          { label: 'Startspieler auslosen (setzt Zug 1)', icon: 'play', run: () => st.act({ a: 'roll', kind: 'first' }) },
+        ]);
+      }
+    });
+  }
+
+  function moreMenu(x, y) {
+    const v = st.view || {};
+    const act = st.act;
+    openMenu(x, y, [
+      { label: 'Energie +1', icon: 'zap', run: () => act({ a: 'pcount', kind: 'energy', d: 1 }) },
+      { label: 'Energie −1', icon: 'zap', run: () => act({ a: 'pcount', kind: 'energy', d: -1 }) },
+      { label: 'Erfahrung +1', icon: 'star', run: () => act({ a: 'pcount', kind: 'exp', d: 1 }) },
+      { label: 'Erfahrung −1', icon: 'star', run: () => act({ a: 'pcount', kind: 'exp', d: -1 }) },
+      '-',
+      v.monarch === st.meId
+        ? { label: 'Monarch abgeben', icon: 'crown', run: () => act({ a: 'designate', what: 'monarch', take: false }) }
+        : { label: 'Ich werde Monarch', icon: 'crown', run: () => act({ a: 'designate', what: 'monarch', take: true }) },
+      v.initiative === st.meId
+        ? { label: 'Initiative abgeben', icon: 'castle', run: () => act({ a: 'designate', what: 'initiative', take: false }) }
+        : { label: 'Ich nehme die Initiative', icon: 'castle', run: () => act({ a: 'designate', what: 'initiative', take: true }) },
+    ]);
   }
 
   // Karten, die jemand allen zeigt: jeder Browser blendet sie einmal ein
@@ -613,6 +713,7 @@ OG.table = (function () {
   function initInteractions(act) {
     st.act = act;
     initLib();
+    initTurnBar();
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
 
     document.addEventListener('pointerdown', (e) => {
@@ -708,6 +809,8 @@ OG.table = (function () {
       const dmg = e.target.closest('button[data-cmd]');
       if (dmg) { act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: 1 }); return; }
       if (e.target.closest('button[data-ui="tokens"]')) { openTokens(); return; }
+      const more = e.target.closest('button[data-ui="more"]');
+      if (more) { const r = more.getBoundingClientRect(); moreMenu(r.left, r.top - 4); return; }
       const b = e.target.closest('button[data-act]');
       if (b) { act({ a: b.dataset.act, n: 1 }); return; }
       if (e.target.closest('.pile.lib')) { act({ a: 'draw', n: 1 }); return; }
@@ -756,7 +859,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
+  function reset() { st.openPile = null; st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();

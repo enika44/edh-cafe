@@ -19,6 +19,16 @@
 
     <!-- Startseite: Raum eröffnen oder beitreten -->
     <section id="view-start">
+      <div class="panel resume-box" id="resume-box" hidden>
+        <div>
+          <h2><i data-icon="refresh"></i> Partie fortsetzen</h2>
+          <div class="muted small" id="resume-info"></div>
+        </div>
+        <div class="resume-actions">
+          <button id="btn-resume" class="primary"><i data-icon="play"></i> Fortsetzen</button>
+          <button id="btn-resume-drop">Verwerfen</button>
+        </div>
+      </div>
       <div class="panel">
         <label class="field">
           <span>Dein Name</span>
@@ -41,10 +51,12 @@
           <button id="btn-join" class="primary"><i data-icon="log-in"></i> Beitreten</button>
         </div>
       </div>
-      <div class="panel muted small">
-        <strong>Was wird hier getestet?</strong> Ob sich eure Rechner direkt miteinander verbinden können – ohne eigenen Server und ohne Anmeldung.
-        Jeder sieht die Lebenspunkte aller und kann seine eigenen ändern. Neben jedem Namen steht, wie die Verbindung läuft:
-        <em>direkt</em> bzw. <em>gleiches Netz</em> ist ideal, <em>über Umweg</em> funktioniert, hängt aber an einem fremden Gratis-Dienst.
+      <div class="panel muted small intro">
+        <div>
+          <strong>Virtueller Commander-Tisch für Freunde</strong> – ohne Anmeldung und ohne eigenen Server: eure Rechner verbinden sich direkt.
+          Decks kommen aus EDH Bakery oder als eingefügte Liste. Die App prüft keine Regeln, gespielt wird wie am echten Tisch. Am besten am PC mit großem Fenster.
+        </div>
+        <button data-help-open><i data-icon="circle-question-mark"></i> Hilfe</button>
       </div>
     </section>
 
@@ -56,7 +68,9 @@
           <div class="muted small">Raum-Code</div>
           <div id="room-code" class="room-code"></div>
         </div>
+        <div id="turn-bar" class="turn-bar"></div>
         <div class="room-actions">
+          <button id="btn-help" title="Bedienung und Tipps"><i data-icon="circle-question-mark"></i> Hilfe</button>
           <button id="btn-end" hidden><i data-icon="flag"></i> Spiel beenden</button>
           <button id="copy-link"><i data-icon="copy"></i> Einladungslink kopieren</button>
           <button id="btn-leave"><i data-icon="log-out"></i> Verlassen</button>
@@ -116,6 +130,7 @@
   <script src="js/deck.js"></script>
   <script src="js/game.js"></script>
   <script src="js/table.js"></script>
+  <script src="js/help.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

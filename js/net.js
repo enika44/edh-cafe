@@ -76,12 +76,31 @@ window.OG = window.OG || {};
   // Gastgeber
   // ---------------------------------------------------------------------------
   // cb: { onOpen(code), onState(players, meId, gameView), onNet(net), onError(text), onInfo(text) }
-  OG.host = function (name, cb) {
-    const me = { id: 'host', name, life: START_LIFE, online: true, host: true, route: 'selbst', ms: null };
-    const players = [me];
+  // resume: gespeicherte Partie (OG.loadSave()) → gleicher Raum-Code, Spielstand und Spieler werden wiederhergestellt
+  OG.SAVE_KEY = 'og.save.v1';
+  OG.loadSave = function () {
+    try {
+      const s = JSON.parse(localStorage.getItem(OG.SAVE_KEY) || 'null');
+      if (!s || !s.game || Date.now() - s.savedAt > 3 * 24 * 3600 * 1000) return null;   // älter als 3 Tage: verwerfen
+      return s;
+    } catch (e) { return null; }
+  };
+  OG.dropSave = function () { try { localStorage.removeItem(OG.SAVE_KEY); } catch (e) { /* egal */ } };
+
+  OG.host = function (name, cb, resume) {
+    let players, me;
+    if (resume) {
+      // Spieler aus dem Speicherstand: alle außer mir gelten als getrennt, bis sie wieder beitreten
+      players = resume.players.map((p) => ({ ...p, online: p.id === 'host', route: p.id === 'host' ? 'selbst' : null, ms: null }));
+      me = players.find((p) => p.id === 'host');
+      me.name = name;
+    } else {
+      me = { id: 'host', name, life: START_LIFE, online: true, host: true, route: 'selbst', ms: null };
+      players = [me];
+    }
     const conns = new Map();   // playerId → DataConnection
-    let peer, code, tries = 0, pingTimer = null, closed = false;
-    let game = null;           // Spielstand (OG.game) oder null = Vorraum
+    let peer, code, tries = 0, sameTries = 0, pingTimer = null, closed = false, saveTimer = null;
+    let game = resume ? resume.game : null;   // Spielstand (OG.game) oder null = Vorraum
 
     const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, poison: p.poison || 0, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
       deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
@@ -89,6 +108,21 @@ window.OG = window.OG || {};
       const list = pub();
       conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: game ? OG.game.viewFor(game, pid) : null }); });
       cb.onState(list, me.id, game ? OG.game.viewFor(game, me.id) : null);
+      scheduleSave();
+    }
+
+    // Laufende Partie im Browser des Gastgebers sichern (kurz verzögert, damit nicht bei jedem Klick geschrieben wird)
+    function scheduleSave() {
+      if (!game || !code) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(OG.SAVE_KEY, JSON.stringify({
+            code, savedAt: Date.now(), game,
+            players: players.map((p) => ({ id: p.id, cid: p.cid, name: p.name, life: p.life, poison: p.poison || 0, host: !!p.host, deck: p.deck || null })),
+          }));
+        } catch (e) { cb.onInfo('Spielstand konnte nicht gesichert werden (Browser-Speicher voll?).'); }
+      }, 800);
     }
 
     // Spiel starten: alle verbundenen Spieler mit Deck nehmen teil
@@ -106,16 +140,27 @@ window.OG = window.OG || {};
       if (a.a === 'cmdDmg') p.life += a.d > 0 ? -1 : 1;
       broadcast();
     }
-    function endGame() { game = null; players.forEach((p) => { p.life = START_LIFE; p.poison = 0; }); broadcast(); }
+    function endGame() {
+      game = null; players.forEach((p) => { p.life = START_LIFE; p.poison = 0; });
+      clearTimeout(saveTimer); OG.dropSave();   // beendete Partie muss nicht fortgesetzt werden
+      broadcast();
+    }
 
     function start() {
-      code = randomCode();
+      // Fortsetzen: erst den alten Raum-Code versuchen, damit die Mitspieler automatisch wieder hineinfinden
+      code = resume && resume.code ? resume.code : randomCode();
       peer = newPeer(ID_PREFIX + code);
-      peer.on('open', () => { cb.onOpen(code); broadcast(); });
+      peer.on('open', () => { cb.onOpen(code); broadcast(); if (resume) cb.onInfo('Partie wiederhergestellt – die Mitspieler verbinden sich automatisch neu.'); });
       peer.on('connection', accept);
       peer.on('disconnected', () => { if (!closed) { cb.onInfo('Vermittlungsdienst kurz weg – verbinde neu …'); peer.reconnect(); } });
       peer.on('error', (err) => {
-        if (err.type === 'unavailable-id' && tries++ < 5) { peer.destroy(); start(); return; }  // Code schon vergeben → neuer Code
+        if (err.type === 'unavailable-id') {
+          peer.destroy();
+          // Der Vermittlungsdienst merkt sich den alten Raum oft noch kurz – etwas warten und nochmal versuchen
+          if (resume && resume.code && sameTries++ < 12) { cb.onInfo('Raum wird wieder geöffnet … (kann bis zu einer Minute dauern)'); setTimeout(() => { if (!closed) start(); }, 5000); return; }
+          if (resume && resume.code) { cb.onInfo('Alter Raum-Code nicht mehr frei – neuer Code, bitte neuen Einladungslink schicken.'); resume = { ...resume, code: null }; }
+          if (tries++ < 5) { start(); return; }   // Code schon vergeben → neuer Code
+        }
         cb.onError(errorText(err));
       });
     }
@@ -127,7 +172,10 @@ window.OG = window.OG || {};
         if (msg.t === 'hello') {
           const cid = String(msg.clientId || '').slice(0, 20);
           const pname = String(msg.name || 'Unbekannt').trim().slice(0, 24) || 'Unbekannt';
-          player = players.find((p) => p.cid === cid) || null;   // Rückkehrer (z. B. nach Neuladen)?
+          // Rückkehrer? Erst über die Tab-Kennung (Neuladen), sonst über den Namen (neuer Tab nach Absturz/Fortsetzen)
+          player = players.find((p) => p.cid === cid)
+            || players.find((p) => !p.online && !p.host && p.name && p.name.toLowerCase() === pname.toLowerCase()) || null;
+          if (player) player.cid = cid;
           if (player) {
             const old = conns.get(player.id);
             conns.set(player.id, conn);                // zuerst umstellen, damit „close“ der alten Leitung nichts mehr tut
@@ -229,33 +277,58 @@ window.OG = window.OG || {};
   // ---------------------------------------------------------------------------
   // cb: { onOpen(code), onState(players, meId, gameView), onNet(net), onError(text), onInfo(text), onClosed(text) }
   OG.join = function (code, name, cb) {
-    let peer, conn, meId = null, closed = false, timer, pendingDeck;
+    let peer, conn, meId = null, closed = false, timer, pendingDeck, retryUntil = 0;
+    const RETRY_MS = 120000;   // so lange nach einem Verbindungsabbruch automatisch neu versuchen
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
 
-    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, changePoison() {}, setDeck() {}, act() {}, leave() {} }; }
-    timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
+    // Verbindung aufbauen; nach einem Abbruch (z. B. Gastgeber lädt neu) wird das wiederholt
+    function connect() {
+      try { peer = newPeer(); } catch (e) { fail(e.message); return; }
+      if (!meId) timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
+      peer.on('open', () => {
+        conn = peer.connect(ID_PREFIX + code, { reliable: true });
+        conn.on('open', () => { conn.send({ t: 'hello', name, clientId: clientId() }); });
+        conn.on('data', (msg) => {
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.t === 'welcome') {
+            clearTimeout(timer);
+            const again = !!meId;
+            meId = msg.you; retryUntil = 0;
+            if (again) cb.onInfo('Wieder verbunden.'); else cb.onOpen(code);
+            if (pendingDeck !== undefined) conn.send({ t: 'deck', deck: pendingDeck });   // schon gewähltes Deck nachreichen
+            return;
+          }
+          if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId, msg.game || null); return; }
+          if (msg.t === 'net') { if (meId) cb.onNet(msg.net); return; }
+          if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
+          if (msg.t === 'reject') { fail(msg.reason); return; }
+        });
+        conn.on('close', lost);
+      });
+      peer.on('disconnected', () => { /* Vermittlung weg ist egal, solange die direkte Verbindung steht */ });
+      peer.on('error', (err) => {
+        if (retryUntil) { lost(); return; }          // während des Wiederverbindens: einfach erneut versuchen
+        if (!meId) fail(errorText(err)); else cb.onInfo(errorText(err));
+      });
+    }
 
-    peer.on('open', () => {
-      conn = peer.connect(ID_PREFIX + code, { reliable: true });
-      conn.on('open', () => { conn.send({ t: 'hello', name, clientId: clientId() }); });
-      conn.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.t === 'welcome') {
-          clearTimeout(timer); meId = msg.you; cb.onOpen(code);
-          if (pendingDeck !== undefined) conn.send({ t: 'deck', deck: pendingDeck });   // schon gewähltes Deck nachreichen
-          return;
-        }
-        if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId, msg.game || null); return; }
-        if (msg.t === 'net') { if (meId) cb.onNet(msg.net); return; }
-        if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
-        if (msg.t === 'reject') { fail(msg.reason); return; }
-      });
-      conn.on('close', () => {
-        if (!closed) { closed = true; clearTimeout(timer); peer.destroy(); cb.onClosed('Die Verbindung zum Gastgeber ist weg – vermutlich wurde das Spiel beim Gastgeber geschlossen.'); }
-      });
-    });
-    peer.on('disconnected', () => { /* Vermittlung weg ist egal, solange die direkte Verbindung steht */ });
-    peer.on('error', (err) => { if (!meId) fail(errorText(err)); else cb.onInfo(errorText(err)); });
+    // Verbindung weg: bis zu 2 Minuten lang alle 4 Sekunden neu versuchen (Gastgeber lädt evtl. gerade neu)
+    function lost() {
+      if (closed || !meId) return;
+      const now = Date.now();
+      if (!retryUntil) { retryUntil = now + RETRY_MS; cb.onInfo('Verbindung zum Gastgeber unterbrochen – versuche neu zu verbinden …'); }
+      if (now > retryUntil) {
+        closed = true; if (peer) peer.destroy();
+        cb.onClosed('Die Verbindung zum Gastgeber ist weg – vermutlich wurde das Spiel beim Gastgeber geschlossen.');
+        return;
+      }
+      const old = peer; peer = null;
+      if (old) { try { old.destroy(); } catch (e) { /* egal */ } }
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!closed && retryUntil) connect(); }, 4000);
+    }
+
+    connect();
 
     return {
       changeLife(delta) { if (conn && conn.open) conn.send({ t: 'life', delta }); },

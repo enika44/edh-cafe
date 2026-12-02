@@ -17,7 +17,7 @@ window.OG = window.OG || {};
   function show(view) {
     $('#view-start').hidden = view !== 'start';
     $('#view-room').hidden = view !== 'room';
-    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; OG.table.reset(); last = {}; }
+    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; OG.table.reset(); last = {}; renderResume(); }
   }
 
   function message(text, kind) {
@@ -90,6 +90,27 @@ window.OG = window.OG || {};
     session = OG.host(name, callbacks);
   }
 
+  // Gespeicherte Partie (nur beim Gastgeber) anbieten
+  function renderResume() {
+    const s = OG.loadSave();
+    $('#resume-box').hidden = !s;
+    if (!s) return;
+    const mins = Math.max(Math.round((Date.now() - s.savedAt) / 60000), 0);
+    const when = mins < 1 ? 'gerade eben' : mins < 60 ? `vor ${mins} Min.` : mins < 1440 ? `vor ${Math.round(mins / 60)} Std.` : `vor ${Math.round(mins / 1440)} Tag(en)`;
+    const names = s.players.map((p) => p.name).filter(Boolean).join(', ');
+    $('#resume-info').textContent = `Raum ${s.code} · Zug ${s.game.turn ? s.game.turn.n : '?'} · ${names} · gespeichert ${when} – die Mitspieler verbinden sich automatisch neu (bis zu 2 Minuten) oder treten mit demselben Namen wieder bei.`;
+  }
+
+  function resumeRoom() {
+    const s = OG.loadSave();
+    if (!s) { renderResume(); return; }
+    const name = $('#name').value.trim().slice(0, 24) || (s.players.find((p) => p.host) || {}).name || 'Gastgeber';
+    store('og.name.v1', name);
+    busy(true, 'Partie wird wiederhergestellt …');
+    isHost = true;
+    session = OG.host(name, callbacks, s);
+  }
+
   function joinRoom() {
     const name = readName();
     if (!name) return;
@@ -101,7 +122,7 @@ window.OG = window.OG || {};
   }
 
   function leaveRoom() {
-    if (isHost && !confirm('Wenn du als Gastgeber gehst, endet das Spiel für alle. Wirklich verlassen?')) return;
+    if (isHost && !confirm('Wenn du als Gastgeber gehst, ist der Raum für alle zu.' + (last.game ? '\nDie Partie bleibt gespeichert und kann auf der Startseite mit „Fortsetzen“ weitergehen.' : '') + '\nWirklich verlassen?')) return;
     if (session) session.leave();
     session = null;
     show('start');
@@ -270,6 +291,12 @@ window.OG = window.OG || {};
     if (fromLink) { $('#code').value = fromLink; $('#join-hint').hidden = false; }
 
     $('#btn-create').addEventListener('click', createRoom);
+    $('#btn-resume').addEventListener('click', resumeRoom);
+    $('#btn-resume-drop').addEventListener('click', () => {
+      if (confirm('Gespeicherte Partie wirklich verwerfen? Das lässt sich nicht rückgängig machen.')) { OG.dropSave(); renderResume(); }
+    });
+    $('#btn-help').addEventListener('click', () => OG.help.open());
+    document.querySelectorAll('[data-help-open]').forEach((b) => b.addEventListener('click', () => OG.help.open()));
     $('#btn-join').addEventListener('click', joinRoom);
     $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
     $('#code').addEventListener('input', (e) => { e.target.value = OG.normalizeCode(e.target.value); });
@@ -284,7 +311,7 @@ window.OG = window.OG || {};
       if (err) toast(err);
     });
     $('#btn-end').addEventListener('click', () => {
-      if (session && isHost && confirm('Partie für alle beenden und zurück in den Vorraum? Der Spielstand geht verloren.')) session.endGame();
+      if (session && isHost && confirm('Partie für alle beenden und zurück in den Vorraum? Der Spielstand wird gelöscht und kann nicht fortgesetzt werden.')) session.endGame();
     });
     $('#table').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');

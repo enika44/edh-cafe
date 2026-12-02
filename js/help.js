@@ -1,0 +1,71 @@
+// Hilfe-Fenster: Bedienung des EDH Café auf einen Blick (Knopf „Hilfe“ in der Raumleiste und auf der Startseite).
+window.OG = window.OG || {};
+
+OG.help = (function () {
+  const rows = (list) => `<table class="help-table">${list.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+
+  const html = () => `
+    <div class="pile-dialog help-dialog">
+      <div class="pile-dialog-head"><h2>${OG.icon('circle-question-mark')} So funktioniert das EDH Café</h2><button data-hclose>${OG.icon('circle-x')} Schließen</button></div>
+      <div class="help-body">
+        <section>
+          <h3>Los geht's</h3>
+          <p>Einer eröffnet einen Raum und schickt den <b>Einladungslink</b> (z. B. per Discord). Jeder wählt ein Deck – aus EDH Bakery oder als eingefügte Liste. Der Gastgeber klickt <b>„Spiel starten“</b>. Die App prüft keine Regeln: gespielt wird wie am echten Tisch, auf Ehrenwort.</p>
+          <p class="muted">Der Gastgeber sollte sein Fenster offen lassen. Lädt er neu oder fliegt raus, kann er die Partie auf der Startseite mit <b>„Fortsetzen“</b> wiederherstellen; die anderen verbinden sich dann automatisch neu (bis zu 2 Minuten) oder treten mit demselben Namen wieder bei.</p>
+        </section>
+        <section>
+          <h3>Karten</h3>
+          ${rows([
+            ['<b>Ziehen</b> mit der Maus', 'Karte auf Spielfeld, Hand, Bibliothek, Friedhof, Exil oder Commander-Zone legen. Auf dem Spielfeld rastet sie ein; mit <kbd>Alt</kbd> frei ablegen.'],
+            ['<b>Klick</b>', 'Spielfeldkarte tappen/enttappen · Bibliothek: 1 Karte ziehen · Friedhof/Exil: alle Karten ansehen (auch beim Gegner)'],
+            ['<b>Doppelklick</b>', 'Handkarte oder Commander ausspielen (Länder kommen automatisch in die Länderreihe)'],
+            ['<b>Rechtsklick</b>', 'Menü mit allem Weiteren: Zonen, Marken, Kopie als Spielstein, Morph, Karte umdrehen, allen zeigen …'],
+            ['<b>Maus darüber</b>', 'Karte groß am Rand ansehen – auch die kleinen Karten der Gegner'],
+          ])}
+        </section>
+        <section>
+          <h3>Bibliothek (Rechtsklick)</h3>
+          ${rows([
+            ['Oberste Karten ansehen', 'Scry/Surveil: für jede Karte Oben, Unten, Hand oder Friedhof wählen'],
+            ['Durchsuchen', 'Tutor mit Namensfilter, danach wird gemischt'],
+            ['Mulligan', '7 neue Karten; danach selbst Karten unter die Bibliothek legen'],
+            ['Manifest / Cloak', 'Oberste Karte verdeckt als 2/2 aufs Feld'],
+            ['Oberste Karte allen zeigen', 'alle sehen sie in einem Fenster'],
+          ])}
+        </section>
+        <section>
+          <h3>Zähler</h3>
+          ${rows([
+            ['Leben, Gift', 'Untere Leiste links: −5 − + +5 bzw. − + beim Tropfen'],
+            ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
+            ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
+            ['Spielsteine', 'Knopf „Token“: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
+            ['Energie, Erfahrung, Monarch, Initiative', 'Knopf „…“ neben „Enttappen“'],
+          ])}
+        </section>
+        <section>
+          <h3>Zug, Storm, Würfel (oben in der Leiste)</h3>
+          ${rows([
+            ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm springt auf 0.'],
+            ['Storm', 'Zauber in diesem Zug von Hand mitzählen (− / +)'],
+            ['Würfeln', 'W6, W20, Münze oder zufälliger Startspieler – alle sehen das Ergebnis'],
+          ])}
+        </section>
+        <section>
+          <h3>Was die anderen sehen</h3>
+          <p>Deine Hand und deine Bibliothek sieht niemand außer dir – sie werden gar nicht erst verschickt, nur die Anzahl. Morph-/Manifest-Karten sehen die anderen nur als Spielstein. Wenn du deine Bibliothek ansiehst oder durchsuchst, steht das bei den anderen im Kopf.</p>
+        </section>
+      </div>
+    </div>`;
+
+  function open() {
+    let m = document.getElementById('help-modal');
+    if (!m) { m = document.createElement('div'); m.id = 'help-modal'; m.className = 'pile-modal'; document.body.appendChild(m); }
+    m.innerHTML = html();
+    m.hidden = false;
+    m.onclick = (e) => { if (e.target === m || e.target.closest('[data-hclose]')) m.remove(); };
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = document.getElementById('help-modal'); if (m) m.remove(); } });
+
+  return { open };
+})();

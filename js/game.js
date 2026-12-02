@@ -13,6 +13,9 @@ OG.game = (function () {
   const OPENING_HAND = 7;
 
   // Echter Zufall aus dem Browser (crypto) statt Math.random – fürs Mischen wichtig
+  // Zufallszahl 0 … n−1 aus dem Browser-Zufall (für Würfel, Münze, Startspieler)
+  function rnd(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+
   function shuffle(list) {
     const a = list.slice();
     const rnd = new Uint32Array(1);
@@ -42,6 +45,9 @@ OG.game = (function () {
       game.zones[p.id] = z;
       game.order.push(p.id);
     }
+    // Zug: zufälliger Startspieler; Storm-Zähler; Spielerzähler (Energie/Erfahrung); Monarch/Initiative; letzter Würfelwurf
+    game.turn = { pid: game.order[rnd(game.order.length)], n: 1 };
+    game.storm = 0; game.pc = {}; game.monarch = null; game.initiative = null; game.roll = null;
     return game;
   }
 
@@ -74,6 +80,10 @@ OG.game = (function () {
   //   { a: 'search' } / { a: 'searchEnd', shuffle }   – Bibliothek durchsuchen (Karten danach per move herausnehmen)
   //   { a: 'mulligan' }                     – Hand zurück, mischen, 7 neue
   //   { a: 'reveal', iids | top }           – Karten aus der Hand bzw. oberste Bibliothekskarte allen zeigen
+  //   { a: 'endTurn' } / { a: 'storm', d }      – Zug beenden (wer dran ist oder Gastgeber), Storm-Zähler ±1 (setzt sich beim Zugwechsel zurück)
+  //   { a: 'pcount', kind, d }              – eigene Zähler 'energy' | 'exp'
+  //   { a: 'designate', what, take }        – Monarch/Initiative nehmen (take) oder abgeben
+  //   { a: 'roll', kind }                   – 'd6' | 'd20' | 'coin' | 'first' (zufälliger Startspieler)
   // Rückgabe: Text für das Spielprotokoll (später) oder null, wenn nichts passiert ist.
   // ---------------------------------------------------------------------------
   const clamp01 = (v) => Math.min(Math.max(Number(v) || 0, 0), 0.97);
@@ -291,6 +301,50 @@ OG.game = (function () {
         changed = true;
         break;
       }
+      // ----- Feinschliff: Zug, Storm, Zähler, Monarch/Initiative, Würfel -----
+      case 'endTurn': {  // nur wer dran ist (oder der Gastgeber, falls jemand fehlt) beendet den Zug
+        if (!game.turn || (game.turn.pid !== pid && pid !== 'host')) return null;
+        const i = game.order.indexOf(game.turn.pid);
+        game.turn = { pid: game.order[(i + 1) % game.order.length], n: game.turn.n + 1 };
+        game.storm = 0;   // Storm zählt Zauber pro Zug
+        changed = true;
+        break;
+      }
+      case 'storm': {    // Storm-Zähler (gemeinsam, jeder darf zählen)
+        const next = Math.min(Math.max((game.storm || 0) + (act.d > 0 ? 1 : -1), 0), 999);
+        if (next === (game.storm || 0)) return null;
+        game.storm = next; changed = true;
+        break;
+      }
+      case 'pcount': {   // eigene Spielerzähler: Energie, Erfahrung
+        const kind = act.kind === 'exp' ? 'exp' : act.kind === 'energy' ? 'energy' : null;
+        if (!kind) return null;
+        game.pc = game.pc || {};
+        const mine = game.pc[pid] = game.pc[pid] || {};
+        const next = Math.min(Math.max((mine[kind] || 0) + (act.d > 0 ? 1 : -1), 0), 999);
+        if (next === (mine[kind] || 0)) return null;
+        mine[kind] = next; changed = true;
+        break;
+      }
+      case 'designate': { // Monarch / Initiative: selbst nehmen oder abgeben
+        const what = act.what === 'initiative' ? 'initiative' : act.what === 'monarch' ? 'monarch' : null;
+        if (!what) return null;
+        if (act.take) { if (game[what] === pid) return null; game[what] = pid; }
+        else { if (game[what] !== pid) return null; game[what] = null; }
+        changed = true;
+        break;
+      }
+      case 'roll': {     // Würfel/Münze/Startspieler – Zufall beim Gastgeber, Ergebnis sehen alle
+        const kind = ['d6', 'd20', 'coin', 'first'].includes(act.kind) ? act.kind : 'd6';
+        let result;
+        if (kind === 'd6') result = 1 + rnd(6);
+        else if (kind === 'd20') result = 1 + rnd(20);
+        else if (kind === 'coin') result = rnd(2) ? 'Kopf' : 'Zahl';
+        else { result = game.order[rnd(game.order.length)]; game.turn = { pid: result, n: 1 }; game.storm = 0; }
+        game.roll = { id: (game.roll ? game.roll.id : 0) + 1, pid, kind, result };
+        changed = true;
+        break;
+      }
       case 'tax': {
         if (!own(act.iid) || !game.cards[act.iid].cmd) return null;
         const d = act.d > 0 ? 1 : -1;
@@ -332,7 +386,8 @@ OG.game = (function () {
     }
     // zuletzt allen gezeigte Karten (jeder Browser blendet sie einmal ein)
     const reveal = game.reveal ? { id: game.reveal.id, by: game.reveal.pid, top: game.reveal.top, cards: game.reveal.iids.filter((iid) => game.cards[iid]).map((iid) => pub(game, iid)) } : null;
-    return { v: game.v, order: game.order, zones, dmg: game.dmg || {}, reveal };
+    return { v: game.v, order: game.order, zones, dmg: game.dmg || {}, reveal,
+      turn: game.turn || null, storm: game.storm || 0, pc: game.pc || {}, monarch: game.monarch || null, initiative: game.initiative || null, roll: game.roll || null };
   }
 
   return { create, viewFor, apply, ZONES };
