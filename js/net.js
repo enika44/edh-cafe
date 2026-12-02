@@ -3,7 +3,7 @@
 // Alle anderen reden nur mit dem Gastgeber (Sternform): Sie schicken Aktionen,
 // der Gastgeber wendet sie an und schickt allen den neuen Stand.
 //
-// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, deck {deck}, pong {ts}
+// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, deck {deck}, act {a}, pong {ts}
 // Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players, game}, net {net}, reject {reason}, ping {ts}
 window.OG = window.OG || {};
 
@@ -99,6 +99,8 @@ window.OG = window.OG || {};
       broadcast();
       return null;
     }
+    // Spielaktion eines Spielers anwenden (Prüfung in OG.game.apply)
+    function act(p, a) { if (game && OG.game.apply(game, p.id, a)) broadcast(); }
     function endGame() { game = null; players.forEach((p) => { p.life = START_LIFE; }); broadcast(); }
 
     function start() {
@@ -146,6 +148,7 @@ window.OG = window.OG || {};
         if (!player) return;
         if (msg.t === 'life') { changeLife(player, msg.delta); return; }
         if (msg.t === 'deck') { setDeck(player, msg.deck); return; }
+        if (msg.t === 'act') { act(player, msg.a); return; }
         if (msg.t === 'pong' && typeof msg.ts === 'number') { player.ms = Math.round(performance.now() - msg.ts); return; }
       });
       conn.on('close', () => {
@@ -200,6 +203,7 @@ window.OG = window.OG || {};
     return {
       changeLife: (delta) => changeLife(me, delta),
       setDeck: (deck) => setDeck(me, deck),
+      act: (a) => act(me, a),
       startGame,
       endGame,
       leave() { closed = true; clearInterval(pingTimer); if (peer) peer.destroy(); },
@@ -214,7 +218,7 @@ window.OG = window.OG || {};
     let peer, conn, meId = null, closed = false, timer, pendingDeck;
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
 
-    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, setDeck() {}, leave() {} }; }
+    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, setDeck() {}, act() {}, leave() {} }; }
     timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
 
     peer.on('open', () => {
@@ -241,6 +245,7 @@ window.OG = window.OG || {};
 
     return {
       changeLife(delta) { if (conn && conn.open) conn.send({ t: 'life', delta }); },
+      act(a) { if (conn && conn.open && meId) conn.send({ t: 'act', a }); },
       setDeck(deck) { pendingDeck = deck; if (conn && conn.open && meId) conn.send({ t: 'deck', deck }); },
       leave() { closed = true; clearTimeout(timer); if (peer) peer.destroy(); },
     };

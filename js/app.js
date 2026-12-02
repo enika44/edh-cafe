@@ -17,7 +17,7 @@ window.OG = window.OG || {};
   function show(view) {
     $('#view-start').hidden = view !== 'start';
     $('#view-room').hidden = view !== 'room';
-    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; last = {}; }
+    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; OG.table.reset(); last = {}; }
   }
 
   function message(text, kind) {
@@ -54,7 +54,7 @@ window.OG = window.OG || {};
       $('#lobby').hidden = inGame;
       $('#table').hidden = !inGame;
       $('#btn-end').hidden = !(inGame && isHost);
-      if (!inGame) $('#preview').hidden = true;
+      if (!inGame) { $('#preview').hidden = true; OG.table.reset(); }
       document.body.classList.toggle('in-game', inGame);   // Spieltisch nutzt die volle Fensterbreite
       renderPlayers(players, meId);
       renderStart(players);
@@ -290,7 +290,8 @@ window.OG = window.OG || {};
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));
     });
-    OG.table.initPreview($('#table'), $('#preview'));
+    OG.table.initPreview($('#preview'));
+    OG.table.initInteractions((a) => { if (session) session.act(a); });
     $('#players').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));
