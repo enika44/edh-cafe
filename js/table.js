@@ -25,7 +25,10 @@ OG.table = (function () {
     manifest: { label: 'Manifest', icon: 'eye-off', img: 'https://cards.scryfall.io/normal/front/0/1/01104ab1-84e1-4c78-853d-637c6554bdf9.jpg' },  // tdsk/18
     cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' },    // tmkm/21
   };
-  const LAND_X0 = 46;  // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
+  // Gegnerfelder: Quadratgröße, Höhe des oberen Bereichs (zwei Reihen) – passend zu style.css (.bf-small);
+  // MINI_SCALE_Y: angenommene Feldhöhe beim Besitzer (≈ 460 px) × 40/86 → zweite Kartenreihe des Besitzers landet in der zweiten Reihe
+  const MINI_CARD = 40, MINI_MAIN_H = 92, MINI_SCALE_Y = 214;
+  const LAND_X0 = 46; // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
   let st = { view: null, players: [], meId: null, act: () => {}, openPile: null };
@@ -67,7 +70,9 @@ OG.table = (function () {
     return list.map((c) => {
       const x = Math.min(Math.max(Number(c.x) || 0, 0), 1), y = Math.min(Math.max(Number(c.y) || 0, 0), 1);
       // Länder senkrecht mittig in ihrer Reihe. In den kleinen Gegnerfeldern Position so einpassen, dass das 40-px-Quadrat ganz sichtbar bleibt.
-      const top = area === 'land' ? 'top:50%' : own ? `top:${(y * 100).toFixed(2)}%` : `top:calc((100% - 40px) * ${Math.min(y / 0.75, 1).toFixed(3)})`;   // 0.75 ≈ tiefste Kartenposition beim Besitzer
+      // Senkrecht im Gegnerfeld maßstäblich verkleinert (Quadrat 40 px statt Karte 86 px), damit Kartenreihen getrennt bleiben;
+      // Platz für zwei Reihen, tiefere Reihen liegen auf der zweiten.
+      const top = area === 'land' ? 'top:50%' : own ? `top:${(y * 100).toFixed(2)}%` : `top:${Math.min(Math.round(y * MINI_SCALE_Y), MINI_MAIN_H - MINI_CARD - 2)}px`;
       const left = own ? `left:${(x * 100).toFixed(2)}%` : `left:calc((100% - 40px) * ${x.toFixed(3)})`;
       return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="${left};${top}">${card(c, own ? 'battlefield' : null, !own)}</div>`;
     }).join('');

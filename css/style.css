@@ -363,3 +363,5 @@ body.in-game .bf-small { height: 112px; }
 body.in-game .bf-small .bf-lands { height: 50px; }
 .bf-small .bf-lands .bf-slot { margin-top: -20px; }
 .opp-cmd .card.art { --cw: 50px; }
+/* Gegnerfeld mit Platz für zwei Kartenreihen (Nutzerwunsch): oben 92 px (= MINI_MAIN_H in table.js) + Länderreihe 50 px */
+body.in-game .bf-small { height: 142px; }
