@@ -342,3 +342,7 @@ body.dragging .bf-big .bf-lands {
 .morph-token .mt-ward { font-size: .8em; color: #c9bff0; }
 .morph-token .mt-pt { align-self: flex-end; font-weight: 800; background: #e6e0f2; color: #221e2b; border-radius: 4px; padding: 0 .35em; line-height: 1.25; }
 .face-options .card.morph-token { --cw: 220px; }
+/* Offizielles Erinnerungskarten-Bild über dem eigenen Spielstein (der bleibt als Ersatz darunter) */
+.morph-token .mt-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.morph-token .mt-tag { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); font-size: calc(var(--cw) * .11); background: rgba(20, 16, 28, .82); color: #fff; border-radius: 4px; padding: 0 .4em; white-space: nowrap; font-weight: 600; }
+.card.morph-token:has(.mt-img) { border: none; padding: 0; }

@@ -17,11 +17,13 @@ OG.table = (function () {
   // Rasterfang auf dem eigenen Spielfeld (Pixel): Kartenbreite 86 + Abstand, senkrecht halbe Kartenhöhe zum versetzten Stapeln
   const GRID_W = 96, GRID_H = 60, GRID_PAD = 6;
   // Arten verdeckter 2/2-Kreaturen (Spielstein-Beschriftung)
+  // img: offizielle Erinnerungskarten von Scryfall (Nutzerwunsch); Disguise und Cloak teilen sich „A Mysterious Creature“.
+  // Lädt ein Bild nicht, bleibt der eigene Spielstein darunter sichtbar.
   const FD_KIND = {
-    morph: { label: 'Morph', icon: 'drama' },
-    disguise: { label: 'Disguise', icon: 'venetian-mask', ward: true },
-    manifest: { label: 'Manifest', icon: 'eye-off' },
-    cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true },
+    morph: { label: 'Morph', icon: 'drama', img: 'https://cards.scryfall.io/normal/front/5/4/5430da88-b72e-4d64-bd3c-b21062cac1c2.jpg' },        // tmkc/30
+    disguise: { label: 'Disguise', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' }, // tmkm/21
+    manifest: { label: 'Manifest', icon: 'eye-off', img: 'https://cards.scryfall.io/normal/front/0/1/01104ab1-84e1-4c78-853d-637c6554bdf9.jpg' },  // tdsk/18
+    cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' },    // tmkm/21
   };
   const LAND_X0 = 46;  // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
@@ -44,6 +46,7 @@ OG.table = (function () {
         <span class="mt-name">${k.label}</span>
         <span class="mt-icon">${OG.icon(k.icon)}</span>
         ${k.ward ? '<span class="mt-ward">Ward 2</span>' : ''}
+        ${k.img ? `<img class="mt-img" src="${esc(k.img)}" alt="${k.label}" loading="lazy" draggable="false" onerror="this.remove()">${k.ward ? `<span class="mt-tag">${k.label}</span>` : ''}` : ''}
         <span class="mt-pt">2/2</span>
       </div>`;
     }
