@@ -16,6 +16,7 @@ OG.table = (function () {
 
   // Rasterfang auf dem eigenen Spielfeld (Pixel): Kartenbreite 86 + Abstand, senkrecht halbe Kartenhöhe zum versetzten Stapeln
   const GRID_W = 96, GRID_H = 60, GRID_PAD = 6;
+  const LAND_X0 = 46;   // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
   let st = { view: null, players: [], meId: null, act: () => {}, openPile: null };
@@ -26,16 +27,31 @@ OG.table = (function () {
   // zone: nur bei eigenen Karten gesetzt → macht sie bedienbar
   function card(c, zone) {
     if (!c) return '';
-    const img = c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`;
+    if (c.faceDown) {
+      // Verdeckt: alle sehen die Rückseite; nur der Besitzer bekommt die echte Karte als Vorschau beim Darüberfahren
+      const peek = c.img ? ` data-img="${esc(c.img)}" data-back=""` : '';
+      return `<div class="card back facedown${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''}${peek} title="${c.img ? esc(c.name) + ' (verdeckt)' : 'Verdeckte Karte'}">${OG.icon('coffee')}${c.img ? '<span class="fd-tag">verdeckt</span>' : ''}</div>`;
+    }
+    if (c.flipped && c.back) c = { ...c, img: c.back, back: c.img };   // Rückseite oben (doppelseitige Karten)
+    const img = c.img ?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`;
     const tax = c.cmd && c.tax ? `<span class="tax" title="Commander-Steuer: so oft aus der Commander-Zone gewirkt">+${c.tax * 2}</span>` : '';
     return `<div class="card${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''} data-img="${esc(c.img || '')}" data-back="${esc(c.back || '')}" title="${esc(c.name)}">${img}${tax}</div>`;
   }
 
-  function battlefield(list, own) {
+  function slots(list, own, area) {
     return list.map((c) => {
       const x = Math.min(Math.max(Number(c.x) || 0, 0), 1), y = Math.min(Math.max(Number(c.y) || 0, 0), 1);
-      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%">${card(c, own ? 'battlefield' : null)}</div>`;
+      const top = area === 'land' ? 'top:50%' : `top:${(y * 100).toFixed(2)}%`;   // Länder senkrecht mittig in ihrer Reihe
+      return `<div class="bf-slot${c.tapped ? ' tapped' : ''}" style="left:${(x * 100).toFixed(2)}%;${top}">${card(c, own ? 'battlefield' : null)}</div>`;
     }).join('');
+  }
+
+  // Spielfeld in zwei Bereiche: oben alles außer Ländern, unten die feste Länderreihe (je eigenes Koordinatensystem)
+  function battlefield(list, own) {
+    const lands = list.filter((c) => c.area === 'land'), main = list.filter((c) => c.area !== 'land');
+    const drop = (area) => own ? ` data-drop="battlefield" data-area="${area}"` : '';
+    return `<div class="bf-zone bf-main"${drop('main')}>${slots(main, own, 'main')}${own && !list.length ? '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>' : ''}</div>
+      <div class="bf-zone bf-lands"${drop('land')}>${own ? `<span class="bf-lands-label">${OG.icon('mountain')} Länder</span>` : ''}${slots(lands, own, 'land')}</div>`;
   }
 
   // Stapel (Friedhof/Exil): oberste Karte sichtbar + Anzahl; Klick öffnet die Liste
@@ -86,7 +102,7 @@ OG.table = (function () {
     // Eigener Bereich: oben das große Spielfeld, unten eine Leiste mit Leben, Commander, Hand und Stapeln
     root.innerHTML = `${opps}
       <div class="me-area">
-        <div class="bf bf-big" data-drop="battlefield">${battlefield(z.battlefield, true)}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
+        <div class="bf bf-big">${battlefield(z.battlefield, true)}</div>
       </div>
       <div class="me-bar">
         <div class="bar-block me-stats">
@@ -168,8 +184,20 @@ OG.table = (function () {
     const act = st.act;
     const moveTo = (to, extra) => () => act({ a: 'move', iid, to, ...extra });
     const items = [];
-    if (zone === 'battlefield') items.push({ label: 'Tappen / Enttappen', icon: 'rotate-cw', run: () => act({ a: 'tap', iid }) }, '-');
-    if (zone !== 'battlefield') items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
+    const dfc = findCard(iid);
+    if (zone === 'battlefield') {
+      items.push({ label: 'Tappen / Enttappen', icon: 'rotate-cw', run: () => act({ a: 'tap', iid }) });
+      if (dfc && dfc.faceDown) items.push({ label: 'Aufdecken', icon: 'eye', run: () => act({ a: 'face', iid }) });
+      else {
+        if (dfc && dfc.back) items.push({ label: 'Karte umdrehen (andere Seite)', icon: 'repeat', run: () => act({ a: 'flip', iid }) });
+        items.push({ label: 'Verdecken', icon: 'eye-off', run: () => act({ a: 'face', iid }) });
+      }
+      items.push('-');
+    }
+    if (zone !== 'battlefield') {
+      items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
+      items.push({ label: 'Verdeckt aufs Spielfeld', icon: 'eye-off', run: () => playFaceDown(iid) });
+    }
     if (zone !== 'hand') items.push({ label: 'Auf die Hand', icon: 'hand', run: moveTo('hand') });
     if (zone !== 'graveyard') items.push({ label: 'In den Friedhof', icon: 'skull', run: moveTo('graveyard') });
     if (zone !== 'exile') items.push({ label: 'Ins Exil', icon: 'ban', run: moveTo('exile') });
@@ -216,21 +244,68 @@ OG.table = (function () {
     return Math.min(Math.max(v, GRID_PAD), Math.max(max, GRID_PAD));
   }
 
-  // nächster freier Rasterplatz (für Doppelklick / „Aufs Spielfeld“)
-  function playToFreeSpot(iid) {
-    const bf = document.querySelector('.bf-big');
-    if (!bf) { st.act({ a: 'move', iid, to: 'battlefield' }); return; }
-    const W = bf.clientWidth, H = bf.clientHeight;
-    const taken = new Set((st.view.zones[st.meId].battlefield || []).map((b) => Math.round(b.x * W / GRID_W) + ':' + Math.round(b.y * H / GRID_H)));
+  // ---------------------------------------------------------------------------
+  // Doppelseitige Karten: beim Ausspielen Seite wählen (Nutzerwunsch)
+  // ---------------------------------------------------------------------------
+  function closeFace() { const m = document.getElementById('face-pick'); if (m) m.remove(); }
+  function chooseFace(c, done) {
+    closeFace();
+    const m = document.createElement('div');
+    m.id = 'face-pick';
+    m.className = 'face-pick';
+    m.innerHTML = `<div class="face-dialog">
+      <div class="muted">Welche Seite soll oben liegen? <span class="small">(Esc = abbrechen)</span></div>
+      <div class="face-options">
+        <button data-face="0"><img src="${esc(c.img)}" alt=""><span>Vorderseite</span></button>
+        <button data-face="1"><img src="${esc(c.back)}" alt=""><span>Rückseite</span></button>
+        <button data-face="down"><div class="card back">${OG.icon('coffee')}</div><span>Verdeckt</span></button>
+      </div></div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-face]');
+      if (!b && e.target.closest('.face-dialog')) return;
+      closeFace();
+      if (b) done(b.dataset.face === 'down' ? 'down' : b.dataset.face === '1');
+    });
+  }
+
+  // verdeckt ausspielen (Morph, Manifest, Cloak …) – immer in den oberen Bereich
+  function playFaceDown(iid) { placeFree(iid, 'main', (a) => st.act({ ...a, faceDown: true })); }
+
+  // nächster freier Rasterplatz (für Doppelklick / „Aufs Spielfeld“): Länder in die Länderreihe, Rest darüber
+  function playToFreeSpot(iid, flipped) {
+    const c = findCard(iid);
+    if (c && c.back && flipped === undefined) { chooseFace(c, (f) => (f === 'down' ? playFaceDown(iid) : playToFreeSpot(iid, f))); return; }
+    const area = c && (flipped ? c.landBack : c.land) ? 'land' : 'main';
+    placeFree(iid, area, (a) => st.act({ ...a, flipped: !!flipped }));   // gewählte Seite mitschicken
+  }
+
+  function placeFree(iid, area, go) {
+    const zone = document.querySelector(area === 'land' ? '.bf-big .bf-lands' : '.bf-big .bf-main');
+    if (!zone) { go({ a: 'move', iid, to: 'battlefield', area }); return; }
+    const W = zone.clientWidth, H = zone.clientHeight;
+    const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === area);
+    if (area === 'land') {
+      const cols = Math.max(Math.floor((W - LAND_X0 - 90) / GRID_W) + 1, 1);
+      const taken = new Set(mine.map((b) => Math.round((b.x * W - LAND_X0) / GRID_W)));
+      for (let col = 0; col < cols; col++) {
+        if (!taken.has(col)) { go({ a: 'move', iid, to: 'battlefield', area, x: (col * GRID_W + LAND_X0) / W, y: 0 }); return; }
+      }
+      // Reihe voll: leicht versetzt über die vorhandenen Länder legen
+      const n = mine.length - cols;
+      go({ a: 'move', iid, to: 'battlefield', area, x: ((n % cols) * GRID_W + LAND_X0 + 24) / W, y: 0 });
+      return;
+    }
     const cols = Math.max(Math.floor((W - 90) / GRID_W) + 1, 1);
+    const taken = new Set(mine.map((b) => Math.round(b.x * W / GRID_W) + ':' + Math.round(b.y * H / GRID_H)));
     for (let row = 0; row < 20; row += 2) {        // Reihen im Abstand einer ganzen Kartenhöhe
       for (let col = 0; col < cols; col++) {
         const x = col * GRID_W + GRID_PAD, y = row * GRID_H + GRID_PAD;
-        if (y > H - 60) break;
-        if (!taken.has(Math.round(x / GRID_W) + ':' + Math.round(y / GRID_H))) { st.act({ a: 'move', iid, to: 'battlefield', x: x / W, y: y / H }); return; }
+        if (y > H - 120) break;
+        if (!taken.has(Math.round(x / GRID_W) + ':' + Math.round(y / GRID_H))) { go({ a: 'move', iid, to: 'battlefield', area, x: x / W, y: y / H }); return; }
       }
     }
-    st.act({ a: 'move', iid, to: 'battlefield' });
+    go({ a: 'move', iid, to: 'battlefield', area });
   }
 
   // ---------------------------------------------------------------------------
@@ -288,10 +363,22 @@ OG.table = (function () {
       const to = t.dataset.drop;
       if (to === 'battlefield') {
         const r = t.getBoundingClientRect();
+        const area = t.dataset.area === 'land' ? 'land' : 'main';
         let x = e.clientX - d.ox - r.left, y = e.clientY - d.oy - r.top;
-        if (!e.altKey) { x = snap(x, GRID_W, r.width - 90); y = snap(y, GRID_H, r.height - 60); }
-        const pos = { x: x / r.width, y: y / r.height };
-        act(d.zone === 'battlefield' ? { a: 'pos', iid: d.iid, ...pos } : { a: 'move', iid: d.iid, to: 'battlefield', ...pos });
+        if (area === 'land') {
+          // Länderreihe: nur waagerecht, Raster beginnt rechts neben der Beschriftung
+          if (!e.altKey) x = Math.min(Math.max(Math.round((x - LAND_X0) / GRID_W), 0) * GRID_W + LAND_X0, Math.max(r.width - 90, LAND_X0));
+          y = 0;
+        } else if (!e.altKey) { x = snap(x, GRID_W, r.width - 90); y = snap(y, GRID_H, r.height - 120); }
+        const pos = { x: Math.max(x, 0) / r.width, y: Math.max(y, 0) / r.height, area };
+        if (d.zone === 'battlefield') { act({ a: 'pos', iid: d.iid, ...pos }); return; }
+        const c = findCard(d.iid);
+        if (c && c.back) {
+          chooseFace(c, (f) => act(f === 'down'
+            ? { a: 'move', iid: d.iid, to: 'battlefield', ...pos, area: 'main', faceDown: true }
+            : { a: 'move', iid: d.iid, to: 'battlefield', ...pos, flipped: f }));
+        }
+        else act({ a: 'move', iid: d.iid, to: 'battlefield', ...pos });
       } else if (to !== d.zone) {
         act({ a: 'move', iid: d.iid, to, pos: 'top' });
       }
@@ -330,7 +417,7 @@ OG.table = (function () {
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeMenu(); if (st.openPile) { st.openPile = null; renderPile(); } }
+      if (e.key === 'Escape') { closeMenu(); closeFace();if (st.openPile) { st.openPile = null; renderPile(); } }
     });
   }
 

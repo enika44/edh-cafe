@@ -30,7 +30,7 @@ OG.game = (function () {
     let n = 0;
     const add = (owner, c, cmd) => {
       const iid = 'c' + (++n);
-      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, cmd: !!cmd };
+      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack };
       return iid;
     };
     for (const p of players) {
@@ -46,14 +46,18 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, cmd: c.cmd, tax: (game.casts && game.casts[iid]) || 0 }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, tax: (game.casts && game.casts[iid]) || 0 }; };
 
   // ---------------------------------------------------------------------------
   // Aktionen (Etappe 4). Jeder darf nur seine eigenen Karten anfassen.
   //   { a: 'draw', n }                     – n Karten ziehen
-  //   { a: 'move', iid, to, x, y, pos }    – Karte in eine Zone legen (pos 'top'|'bottom' für die Bibliothek)
-  //   { a: 'pos', iid, x, y }              – Karte auf dem Spielfeld verschieben
+  //   { a: 'move', iid, to, x, y, area, pos } – Karte in eine Zone legen (pos 'top'|'bottom' für die Bibliothek)
+  //   { a: 'pos', iid, x, y, area }          – Karte auf dem Spielfeld verschieben
+  //   area: 'land' = feste Länderreihe unten, 'main' = Bereich darüber (je eigenes Koordinatensystem 0..1);
+  //         fehlt area beim Ausspielen, entscheidet der Kartentyp (Land → Länderreihe)
   //   { a: 'tap', iid }                    – tappen/enttappen
+  //   { a: 'face', iid }                   – verdeckt/aufdecken (move kennt auch faceDown: true = verdeckt ausspielen)
+  //   { a: 'flip', iid }                 – doppelseitige Karte umdrehen (move kennt auch flipped: true = Rückseite oben)
   //   { a: 'untapAll' }                    – alle eigenen Karten enttappen
   //   { a: 'shuffle' }                     – Bibliothek mischen
   //   { a: 'tax', iid, d }                 – Commander-Steuer von Hand korrigieren (d = +1/−1 Wirkung, je 2 Mana)
@@ -69,10 +73,12 @@ OG.game = (function () {
     return null;
   }
 
-  // freien Platz für eine neu ausgespielte Karte (Reihen von links nach rechts)
-  function freeSpot(z) {
-    const n = z.battlefield.length;
-    return { x: 0.01 + (n % 10) * 0.095, y: 0.03 + (Math.floor(n / 10) % 3) * 0.32 };
+  const AREAS = ['main', 'land'];
+
+  // freier Platz für eine neu ausgespielte Karte (Ersatz, falls der Browser keine Position schickt)
+  function freeSpot(z, area) {
+    const n = z.battlefield.filter((b) => (b.area || 'main') === area).length;
+    return area === 'land' ? { x: Math.min(0.01 + n * 0.06, 0.95), y: 0 } : { x: 0.01 + (n % 10) * 0.095, y: 0.03 + (Math.floor(n / 10) % 3) * 0.32 };
   }
 
   function apply(game, pid, act) {
@@ -97,8 +103,11 @@ OG.game = (function () {
         if (from.zone === act.to && act.to !== 'battlefield' && act.to !== 'library') return null;
         const old = from.zone === 'battlefield' ? z.battlefield.splice(from.i, 1)[0] : (z[from.zone].splice(from.i, 1), null);
         if (act.to === 'battlefield') {
-          const spot = act.x == null ? freeSpot(z) : { x: clamp01(act.x), y: clamp01(act.y) };
-          z.battlefield.push({ iid: act.iid, x: spot.x, y: spot.y, tapped: old ? old.tapped : false });
+          const faceDown = act.faceDown === true;
+          const area = AREAS.includes(act.area) ? act.area : (game.cards[act.iid].land && !faceDown ? 'land' : 'main');
+          const spot = act.x == null ? freeSpot(z, area) : { x: clamp01(act.x), y: area === 'land' ? 0 : clamp01(act.y) };
+          z.battlefield.push({ iid: act.iid, x: spot.x, y: spot.y, tapped: old ? old.tapped : false, faceDown,
+            flipped: act.flipped === undefined ? !!(old && old.flipped) : act.flipped === true && !!game.cards[act.iid].back, area });
           if (from.zone === 'command') game.casts[act.iid] = (game.casts[act.iid] || 0) + 1;   // aus der Commander-Zone gewirkt
         } else if (act.to === 'library') {
           if (act.pos === 'bottom') z.library.push(act.iid); else z.library.unshift(act.iid);
@@ -113,8 +122,25 @@ OG.game = (function () {
         const i = z.battlefield.findIndex((b) => b.iid === act.iid);
         if (i < 0) return null;
         const b = z.battlefield.splice(i, 1)[0];
-        b.x = clamp01(act.x); b.y = clamp01(act.y);
+        if (AREAS.includes(act.area)) b.area = act.area;
+        b.x = clamp01(act.x); b.y = b.area === 'land' ? 0 : clamp01(act.y);
         z.battlefield.push(b);   // nach oben legen
+        changed = true;
+        break;
+      }
+      case 'flip': {   // doppelseitige Karte auf dem Spielfeld umdrehen
+        if (!own(act.iid) || !game.cards[act.iid].back) return null;
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        if (!b) return null;
+        b.flipped = !b.flipped;
+        changed = true;
+        break;
+      }
+      case 'face': {   // verdeckt ↔ aufgedeckt (Morph, Manifest, Cloak …)
+        if (!own(act.iid)) return null;
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        if (!b) return null;
+        b.faceDown = !b.faceDown;
         changed = true;
         break;
       }
@@ -155,7 +181,12 @@ OG.game = (function () {
       zones[pid] = {
         library: z.library.length,
         hand: pid === viewer ? z.hand.map((iid) => pub(game, iid)) : z.hand.length,
-        battlefield: z.battlefield.map((b) => ({ ...pub(game, b.iid), x: b.x, y: b.y, tapped: !!b.tapped })),
+        // Verdeckte Karten: Gegner erfahren nur, dass dort eine verdeckte Karte liegt – Name und Bild werden nicht verschickt
+        battlefield: z.battlefield.map((b) => {
+          const pos = { x: b.x, y: b.y, tapped: !!b.tapped, area: b.area || 'main' };
+          if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckte Karte', img: null, back: null, faceDown: true, ...pos };
+          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, ...pos };
+        }),
         graveyard: z.graveyard.map((iid) => pub(game, iid)),
         exile: z.exile.map((iid) => pub(game, iid)),
         command: z.command.map((iid) => pub(game, iid)),

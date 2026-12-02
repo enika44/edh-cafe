@@ -290,3 +290,42 @@ body.in-game .hand .card:hover { transform: translateY(-5px); }
 .me-bar .pile-label { font-size: 11px; }
 body.in-game .me-bar .hand-area { flex: 1; min-width: 0; background: none; border: none; padding: 0; }
 body.in-game .me-area .bf-big { flex: 1; }
+
+/* ---------- Spielfeld: oben alle Karten außer Ländern, unten feste Länderreihe (Nutzerwunsch) ---------- */
+.bf { display: flex; flex-direction: column; }
+.bf-zone { position: relative; min-height: 0; }
+.bf-main { flex: 1; }
+.bf-lands { flex: none; border-top: 1px dashed var(--line); background: rgba(255, 255, 255, .02); }
+.bf-big .bf-lands { height: 132px; }
+.bf-small .bf-lands { height: 66px; }
+.bf-lands-label { position: absolute; left: 4px; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: center; width: 22px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--muted); pointer-events: none; }
+.bf-lands-label .ic { transform: rotate(90deg); }
+/* Raster beim Ziehen: oben volles Gitter, Länderreihe nur senkrechte Linien ab LAND_X0 = 46 px */
+body.dragging .bf-big { background-image: none; }
+body.dragging .bf-big .bf-main {
+  background-image:
+    linear-gradient(to right, rgba(168, 133, 240, .12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 133, 240, .12) 1px, transparent 1px);
+  background-size: 96px 60px;
+  background-position: 6px 6px;
+}
+body.dragging .bf-big .bf-lands {
+  background-image: linear-gradient(to right, rgba(168, 133, 240, .14) 1px, transparent 1px);
+  background-size: 96px 100%;
+  background-position: 46px 0;
+}
+
+/* Seitenwahl bei doppelseitigen Karten */
+.face-pick { position: fixed; inset: 0; z-index: 150; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; }
+.face-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.face-options { display: flex; gap: 16px; }
+.face-options button { flex-direction: column; padding: 8px; background: var(--bg); }
+.face-options img { width: 220px; border-radius: 10px; display: block; }
+
+/* Verdeckte Karten (Morph, Manifest, Cloak …) */
+.card.facedown { position: relative; }
+.fd-tag { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); font-size: 10px; background: rgba(0, 0, 0, .55); color: #fff; border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+.face-options .card.back { --cw: 220px; }
+/* Länder senkrecht mittig in ihrer Reihe (halbe Kartenhöhe nach oben) */
+.bf-big .bf-lands .bf-slot { margin-top: -60px; }
+.bf-small .bf-lands .bf-slot { margin-top: -31px; }
