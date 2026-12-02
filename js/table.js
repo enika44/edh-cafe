@@ -41,7 +41,7 @@ OG.table = (function () {
     if (art && !c.faceDown) {
       const full = c.flipped && c.back ? { img: c.back, back: c.img } : { img: c.img, back: c.back };
       const tax = c.cmd && c.tax ? `<span class="tax">+${c.tax * 2}</span>` : '';
-      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.img ? `<img src="${esc(full.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}</div>`;
+      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.img ? `<img src="${esc(full.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}${ctrs(c, false)}</div>`;
     }
     if (art && c.faceDown) return card(c, zone).replace('class="card morph-token', 'class="card art morph-token');
     if (c.faceDown) {
@@ -56,12 +56,21 @@ OG.table = (function () {
         ${k.ward ? '<span class="mt-ward">Ward 2</span>' : ''}
         ${k.img ? `<img class="mt-img" src="${esc(k.img)}" alt="${k.label}" loading="lazy" draggable="false" onerror="this.remove()">${k.ward ? `<span class="mt-tag">${k.label}</span>` : ''}` : ''}
         <span class="mt-pt">2/2</span>
+        ${ctrs(c, zone === 'battlefield')}
       </div>`;
     }
     if (c.flipped && c.back) c = { ...c, img: c.back, back: c.img };   // Rückseite oben (doppelseitige Karten)
     const img = c.img ?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`;
     const tax = c.cmd && c.tax ? `<span class="tax" title="Commander-Steuer: so oft aus der Commander-Zone gewirkt">+${c.tax * 2}</span>` : '';
-    return `<div class="card${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''} data-img="${esc(c.img || '')}" data-back="${esc(c.back || '')}" title="${esc(c.name)}">${img}${tax}</div>`;
+    return `<div class="card${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''} data-img="${esc(c.img || '')}" data-back="${esc(c.back || '')}" title="${esc(c.name)}">${img}${tax}${ctrs(c, zone === 'battlefield')}</div>`;
+  }
+
+  // Marken auf einer Karte als kleine Plaketten; eigene: Klick = +1, Rechtsklick = −1
+  function ctrs(c, own) {
+    const list = Object.entries(c.counters || {}).filter(([, n]) => n > 0);
+    if (!list.length) return '';
+    const label = (k, n) => (k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `−${n}/−${n}` : `${esc(k)} ${n}`);
+    return `<span class="ctrs">${list.map(([k, n]) => `<span class="ctr${own ? ' own' : ''}${k === '+1/+1' ? ' plus' : k === '-1/-1' ? ' minus' : ''}" data-ctr="${esc(k)}" title="${esc(k)}-Marken: ${n}${own ? ' – Klick +1, Rechtsklick −1' : ''}">${label(k, n)}</span>`).join('')}</span>`;
   }
 
   function slots(list, own, area) {
@@ -134,6 +143,8 @@ OG.table = (function () {
           <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('skull')} ${z.graveyard.length}</button>
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
         </span>
+        ${cmdDamageChips(pid, z)}
+        ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('droplet')} ${p.poison}</span>` : ''}
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
       </div>
       <div class="opp-body">
@@ -141,6 +152,19 @@ OG.table = (function () {
         <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
       </div>
     </div>`;
+  }
+
+  // Commander-Schaden, den ICH vom Commander dieses Gegners bekommen habe (je Commander ein Zähler, Partner getrennt).
+  // Klick +1 (zieht auch 1 Leben ab), Rechtsklick −1. Ab 21 rot.
+  function cmdDamageChips(pid, z) {
+    if (!st.view || !st.view.order.includes(st.meId)) return '';
+    const cmds = new Map();
+    for (const k of ['command', 'battlefield', 'graveyard', 'exile']) for (const c of z[k] || []) if (c.cmd && !c.faceDown) cmds.set(c.iid, c.name);
+    const mine = (st.view.dmg || {})[st.meId] || {};
+    return [...cmds].map(([iid, name]) => {
+      const n = mine[iid] || 0;
+      return `<button class="cmd-dmg${n >= 21 ? ' lethal' : n ? ' some' : ''}" data-cmd="${esc(iid)}" title="Commander-Schaden von ${esc(name)} an dir: ${n}${n >= 21 ? ' – ab 21 hast du verloren' : ''}. Klick +1 (zieht auch 1 Leben ab), Rechtsklick −1">${OG.icon('swords')} ${n}</button>`;
+    }).join('');
   }
 
   // view: OG.game.viewFor(...), players: Spielerliste aus dem Netz, meId: eigene ID
@@ -173,6 +197,14 @@ OG.table = (function () {
             <span class="life-num">${OG.icon('heart')}${me.life}</span>
             <button data-d="1" title="1 Leben mehr">+</button>
             <button data-d="5" title="5 Leben mehr">+5</button>
+          </div>
+          <div class="me-row2">
+            <span class="me-poison${me.poison ? ' some' : ''}" title="Deine Giftmarken (ab 10 verloren)">
+              <button data-p="-1" title="1 Giftmarke weniger">−</button>
+              <span>${OG.icon('droplet')}${me.poison || 0}</span>
+              <button data-p="1" title="1 Giftmarke mehr">+</button>
+            </span>
+            <button class="tok-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')} Token</button>
           </div>
           <div class="me-buttons">
             <button data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')} Ziehen</button>
@@ -255,7 +287,19 @@ OG.table = (function () {
         if (dfc && dfc.back) items.push({ label: 'Karte umdrehen (andere Seite)', icon: 'repeat', run: () => act({ a: 'flip', iid }) });
         if (dfc && dfc.morph) items.push({ label: `Wieder verdecken (${kw})`, icon: 'eye-off', run: () => act({ a: 'face', iid }) });
       }
-      items.push('-');
+      items.push('-',
+        { label: '+1/+1-Marke dazu', icon: 'plus', run: () => act({ a: 'counter', iid, kind: '+1/+1', d: 1 }) },
+        { label: '−1/−1-Marke dazu', icon: 'minus', run: () => act({ a: 'counter', iid, kind: '-1/-1', d: 1 }) },
+        { label: 'Andere Marke dazu …', icon: 'tag', run: () => {
+          const kind = (prompt('Welche Marke? (z. B. Ladung, Loyalität, Schild, Zeit)', 'Ladung') || '').trim();
+          if (kind) act({ a: 'counter', iid, kind, d: 1 });
+        } },
+        { label: 'Kopie als Spielstein', icon: 'copy', run: () => act({ a: 'copy', iid, ...freeMainSpot() }) },
+        '-');
+      if (dfc && dfc.token) {
+        items.push({ label: 'Spielstein entfernen', icon: 'circle-x', run: moveTo('graveyard') });
+        return items;   // Spielsteine verschwinden beim Verlassen des Spielfelds – andere Zonen ergeben keinen Sinn
+      }
     }
     if (zone !== 'battlefield') {
       items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
@@ -335,6 +379,69 @@ OG.table = (function () {
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Spielsteine (Tokens) erzeugen: Suche bei Scryfall, Schnellwahl, zuletzt benutzte
+  // ---------------------------------------------------------------------------
+  const RECENT_TOKENS = 'og.tokens.v1';
+  const QUICK_TOKENS = ['Treasure', 'Food', 'Clue', 'Soldier', 'Goblin', 'Zombie', 'Spirit', 'Saproling', 'Elf Warrior', 'Thopter', 'Beast', 'Angel', 'Dragon', 'Insect'];
+  let tokenResults = [];
+
+  function loadRecent() { try { return JSON.parse(localStorage.getItem(RECENT_TOKENS) || '[]'); } catch (e) { return []; } }
+  function closeTokens() { const m = document.getElementById('token-modal'); if (m) m.remove(); }
+
+  function openTokens() {
+    closeTokens();
+    const m = document.createElement('div');
+    m.id = 'token-modal';
+    m.className = 'pile-modal';
+    m.innerHTML = `<div class="pile-dialog token-dialog">
+      <div class="pile-dialog-head"><h2>${OG.icon('plus')} Spielstein erzeugen</h2><button data-tclose>${OG.icon('circle-x')} Schließen</button></div>
+      <div class="token-form">
+        <input id="tok-q" placeholder="Suche, z. B. goblin, treasure, 2/2 zombie …" autocomplete="off">
+        <label class="tok-n">Anzahl <input id="tok-n" type="number" min="1" max="20" value="1"></label>
+        <button id="tok-go" class="primary">Suchen</button>
+      </div>
+      <div class="token-quick">${QUICK_TOKENS.map((q) => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="muted small" id="tok-status">${loadRecent().length ? 'Zuletzt benutzt – anklicken zum Erzeugen:' : 'Suchbegriff eingeben oder oben einen häufigen Spielstein wählen.'}</div>
+      <div class="pile-cards" id="tok-results"></div>
+    </div>`;
+    document.body.appendChild(m);
+    showTokens(loadRecent());
+    const q = m.querySelector('#tok-q');
+    q.focus();
+    const go = async (text) => {
+      if (!text.trim()) return;
+      m.querySelector('#tok-status').textContent = 'Suche bei Scryfall …';
+      try {
+        const list = await OG.scryfall.searchTokens(text);
+        m.querySelector('#tok-status').textContent = list.length ? `${list.length} Treffer – anklicken zum Erzeugen:` : 'Nichts gefunden. Englischen Namen versuchen (z. B. „soldier“ statt „Soldat“).';
+        showTokens(list);
+      } catch (err) { m.querySelector('#tok-status').textContent = err.message; }
+    };
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(q.value); });
+    m.addEventListener('click', (e) => {
+      if (e.target.closest('[data-tclose]') || e.target === m) { closeTokens(); return; }
+      if (e.target.closest('#tok-go')) { go(q.value); return; }
+      const qb = e.target.closest('button[data-q]');
+      if (qb) { q.value = qb.dataset.q; go(qb.dataset.q); return; }
+      const t = e.target.closest('[data-tok]');
+      if (t) {
+        const c = tokenResults[Number(t.dataset.tok)];
+        const n = Math.min(Math.max(parseInt(m.querySelector('#tok-n').value, 10) || 1, 1), 20);
+        const tok = { name: c.name, img: c.img, back: c.imgBack || c.back || null };
+        st.act({ a: 'token', card: tok, n, ...freeMainSpot() });
+        try { localStorage.setItem(RECENT_TOKENS, JSON.stringify([tok, ...loadRecent().filter((x) => x.img !== tok.img)].slice(0, 10))); } catch (err) { /* egal */ }
+        closeTokens();
+      }
+    });
+  }
+
+  function showTokens(list) {
+    tokenResults = list;
+    const box = document.getElementById('tok-results');
+    if (box) box.innerHTML = list.map((c, i) => `<div class="card tok-pick" data-tok="${i}" data-img="${esc(c.img)}" data-back="${esc(c.imgBack || c.back || '')}" title="${esc(c.name)}"><img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy"></div>`).join('');
+  }
+
   // als Morph/Disguise verdeckt ausspielen – immer in den oberen Bereich
   function playFaceDown(iid) { placeFree(iid, 'main', (a) => st.act({ ...a, faceDown: true })); }
 
@@ -393,6 +500,7 @@ OG.table = (function () {
     document.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (!e.target.closest('#ctx-menu')) closeMenu();
+      if (e.target.closest('.ctr.own')) return;   // Klick auf eine Marke zählt hoch, kein Ziehen/Tappen
       const el = e.target.closest('.card.own');
       if (!el || !el.closest('#table, #pile-modal')) return;
       const r = el.getBoundingClientRect();
@@ -470,13 +578,18 @@ OG.table = (function () {
 
     document.addEventListener('dblclick', (e) => {
       const el = e.target.closest('.card.own');
-      if (el && el.dataset.zone === 'hand') playToFreeSpot(el.dataset.iid);
+      if (el && (el.dataset.zone === 'hand' || el.dataset.zone === 'command')) playToFreeSpot(el.dataset.iid);   // Hand oder Commander-Zone
     });
 
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-close]')) { st.openPile = null; renderPile(); return; }
       if (e.target.closest('#pile-modal') && !e.target.closest('.pile-dialog')) { st.openPile = null; renderPile(); return; }   // Klick daneben
       if (!e.target.closest('#table')) return;
+      const ctr = e.target.closest('.ctr.own');
+      if (ctr) { act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: 1 }); return; }
+      const dmg = e.target.closest('button[data-cmd]');
+      if (dmg) { act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: 1 }); return; }
+      if (e.target.closest('button[data-ui="tokens"]')) { openTokens(); return; }
       const b = e.target.closest('button[data-act]');
       if (b) { act({ a: b.dataset.act, n: 1 }); return; }
       if (e.target.closest('.pile.lib')) { act({ a: 'draw', n: 1 }); return; }
@@ -486,13 +599,24 @@ OG.table = (function () {
 
     document.addEventListener('contextmenu', (e) => {
       if (!e.target.closest('#table, #pile-modal')) return;
+      const ctr = e.target.closest('.ctr.own');
+      if (ctr) { e.preventDefault(); act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: -1 }); return; }
+      const dmg = e.target.closest('button[data-cmd]');
+      if (dmg) { e.preventDefault(); act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: -1 }); return; }
       const el = e.target.closest('.card.own');
       if (el) { e.preventDefault(); openMenu(e.clientX, e.clientY, cardMenu(el.dataset.iid, el.dataset.zone)); return; }
+      // Gegnerkarte auf dem Spielfeld: nur „Kopie als Spielstein“ (Klon-Effekte)
+      const other = e.target.closest('.bf .card[data-iid]:not(.morph-token)');
+      if (other && other.dataset.iid) {
+        e.preventDefault();
+        openMenu(e.clientX, e.clientY, [{ label: 'Kopie als Spielstein (bei dir)', icon: 'copy', run: () => act({ a: 'copy', iid: other.dataset.iid, ...freeMainSpot() }) }]);
+        return;
+      }
       if (e.target.closest('.pile.lib')) { e.preventDefault(); openMenu(e.clientX, e.clientY, libraryMenu()); }
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeMenu(); closeFace();if (st.openPile) { st.openPile = null; renderPile(); } }
+      if (e.key === 'Escape') { closeMenu(); closeFace(); closeTokens();if (st.openPile) { st.openPile = null; renderPile(); } }
     });
   }
 
@@ -502,7 +626,7 @@ OG.table = (function () {
     document.addEventListener('mouseover', (e) => {
       if (document.body.classList.contains('dragging')) return;
       const el = e.target.closest('.card[data-img]');
-      if (!el || !el.dataset.img || !el.closest('#table, #pile-modal')) return;
+      if (!el || !el.dataset.img || !el.closest('#table, #pile-modal, #token-modal')) return;
       const backImg = el.dataset.back;
       box.innerHTML = `<img src="${esc(el.dataset.img)}" alt="">` + (backImg ? `<img src="${esc(backImg)}" alt="">` : '');
       box.classList.toggle('left', e.clientX > window.innerWidth / 2);   // Vorschau auf der anderen Seite als die Maus
@@ -514,7 +638,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; renderPile(); closeMenu(); }
+  function reset() { st.openPile = null; renderPile(); closeMenu(); closeTokens(); closeFace(); }
 
   return { render, initPreview, initInteractions, reset };
 })();

@@ -3,7 +3,7 @@
 // Alle anderen reden nur mit dem Gastgeber (Sternform): Sie schicken Aktionen,
 // der Gastgeber wendet sie an und schickt allen den neuen Stand.
 //
-// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, deck {deck}, act {a}, pong {ts}
+// Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, poison {delta}, deck {deck}, act {a}, pong {ts}
 // Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players, game}, net {net}, reject {reason}, ping {ts}
 window.OG = window.OG || {};
 
@@ -83,7 +83,7 @@ window.OG = window.OG || {};
     let peer, code, tries = 0, pingTimer = null, closed = false;
     let game = null;           // Spielstand (OG.game) oder null = Vorraum
 
-    const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
+    const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, poison: p.poison || 0, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
       deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
     function broadcast() {
       const list = pub();
@@ -100,8 +100,13 @@ window.OG = window.OG || {};
       return null;
     }
     // Spielaktion eines Spielers anwenden (Prüfung in OG.game.apply)
-    function act(p, a) { if (game && OG.game.apply(game, p.id, a)) broadcast(); }
-    function endGame() { game = null; players.forEach((p) => { p.life = START_LIFE; }); broadcast(); }
+    function act(p, a) {
+      if (!game || !OG.game.apply(game, p.id, a)) return;
+      // Commander-Schaden ist auch Lebensverlust: Leben gleich mitändern (wie bei üblichen Lebenspunkte-Zählern)
+      if (a.a === 'cmdDmg') p.life += a.d > 0 ? -1 : 1;
+      broadcast();
+    }
+    function endGame() { game = null; players.forEach((p) => { p.life = START_LIFE; p.poison = 0; }); broadcast(); }
 
     function start() {
       code = randomCode();
@@ -147,6 +152,7 @@ window.OG = window.OG || {};
         }
         if (!player) return;
         if (msg.t === 'life') { changeLife(player, msg.delta); return; }
+        if (msg.t === 'poison') { changePoison(player, msg.delta); return; }
         if (msg.t === 'deck') { setDeck(player, msg.deck); return; }
         if (msg.t === 'act') { act(player, msg.a); return; }
         if (msg.t === 'pong' && typeof msg.ts === 'number') { player.ms = Math.round(performance.now() - msg.ts); return; }
@@ -159,6 +165,13 @@ window.OG = window.OG || {};
         }
       });
       conn.on('error', () => { /* close folgt */ });
+    }
+
+    function changePoison(p, delta) {
+      const next = Math.min(Math.max((p.poison || 0) + (delta > 0 ? 1 : -1), 0), 99);
+      if (next === (p.poison || 0)) return;
+      p.poison = next;
+      broadcast();
     }
 
     function changeLife(p, delta) {
@@ -202,6 +215,7 @@ window.OG = window.OG || {};
 
     return {
       changeLife: (delta) => changeLife(me, delta),
+      changePoison: (delta) => changePoison(me, delta),
       setDeck: (deck) => setDeck(me, deck),
       act: (a) => act(me, a),
       startGame,
@@ -218,7 +232,7 @@ window.OG = window.OG || {};
     let peer, conn, meId = null, closed = false, timer, pendingDeck;
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
 
-    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, setDeck() {}, act() {}, leave() {} }; }
+    try { peer = newPeer(); } catch (e) { cb.onError(e.message); return { changeLife() {}, changePoison() {}, setDeck() {}, act() {}, leave() {} }; }
     timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
 
     peer.on('open', () => {
@@ -245,6 +259,7 @@ window.OG = window.OG || {};
 
     return {
       changeLife(delta) { if (conn && conn.open) conn.send({ t: 'life', delta }); },
+      changePoison(delta) { if (conn && conn.open) conn.send({ t: 'poison', delta }); },
       act(a) { if (conn && conn.open && meId) conn.send({ t: 'act', a }); },
       setDeck(deck) { pendingDeck = deck; if (conn && conn.open && meId) conn.send({ t: 'deck', deck }); },
       leave() { closed = true; clearTimeout(timer); if (peer) peer.destroy(); },

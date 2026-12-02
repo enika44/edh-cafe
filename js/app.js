@@ -289,6 +289,8 @@ window.OG = window.OG || {};
     $('#table').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));
+      const pb = e.target.closest('button[data-p]');
+      if (pb && session) session.changePoison(Number(pb.dataset.p));
     });
     OG.table.initPreview($('#preview'));
     OG.table.initInteractions((a) => { if (session) session.act(a); });

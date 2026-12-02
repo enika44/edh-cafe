@@ -355,3 +355,37 @@ body.in-game .bf-small { height: 142px; }
 .bf-small .bf-slot.flow.tapped { transform: rotate(90deg) scale(.78); }   /* getappt: quer, aber nicht höher als die Reihe */
 .bf-small .crowded .bf-slot.flow:not(:last-child) { margin-right: var(--mini-shift, 0px); }
 .opp-cmd .card.art { --cw: 52px; }
+
+/* ---------- Etappe 5: Marken, Gift, Commander-Schaden, Spielsteine ---------- */
+.ctrs { position: absolute; left: 3px; top: 22%; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; pointer-events: none; }
+.ctr { pointer-events: auto; font-size: 11px; font-weight: 700; line-height: 1.3; padding: 0 5px; border-radius: 9px; background: rgba(20, 16, 28, .88); color: #fff; border: 1px solid #8d84a3; white-space: nowrap; max-width: calc(var(--cw) - 6px); overflow: hidden; text-overflow: ellipsis; }
+.ctr.plus { background: #1f6b3e; border-color: #6fcf97; }
+.ctr.minus { background: #7a2420; border-color: #ff8a80; }
+.ctr.own { cursor: pointer; }
+.card.art .ctrs { top: 2px; left: 2px; }
+.card.art .ctr { font-size: 9px; padding: 0 3px; }
+
+.me-row2 { display: flex; gap: 6px; align-items: center; }
+.me-poison { display: inline-flex; align-items: center; gap: 2px; flex: 1; }
+.me-poison button { padding: 1px 0; width: 24px; justify-content: center; font-size: 12px; }
+.me-poison span { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-weight: 700; color: var(--muted); }
+.me-poison.some span { color: var(--ok); }
+.me-poison .ic { width: 14px; height: 14px; }
+.tok-btn { font-size: 12px; padding: 2px 8px; }
+body.in-game .me-stats { gap: 4px; }
+
+.cmd-dmg { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 12px; color: var(--muted); gap: 3px; }
+.cmd-dmg.some { color: var(--warn); border-color: var(--warn); }
+.cmd-dmg.lethal { color: #fff; background: #a3261f; border-color: #ff8a80; }
+.cmd-dmg .ic { width: 13px; height: 13px; }
+.opp-poison { display: inline-flex; align-items: center; gap: 2px; color: var(--ok); font-weight: 700; font-size: 13px; }
+
+.token-dialog { gap: 8px; }
+.token-form { display: flex; gap: 8px; align-items: center; }
+.token-form #tok-q { flex: 1; width: auto; }
+.tok-n { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.tok-n input { width: 64px; }
+.token-quick { display: flex; flex-wrap: wrap; gap: 4px; }
+.token-quick button { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+.tok-pick { --cw: 120px; cursor: pointer; }
+.tok-pick:hover { outline: 2px solid var(--accent); }

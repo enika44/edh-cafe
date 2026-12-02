@@ -151,5 +151,13 @@ OG.scryfall = (function () {
     return { found, notFound };
   }
 
-  return { resolveEntries, norm };
+  // Spielsteine (Tokens) suchen, z. B. „goblin“, „treasure“, „1/1 soldier“. Ein Bild pro Artwork, erste Ergebnisseite.
+  async function searchTokens(text) {
+    const q = `t:token ${String(text || '').trim()}`;
+    const { status, data } = await request(API + '/cards/search?' + new URLSearchParams({ q, include_extras: 'true', unique: 'art', order: 'released', dir: 'desc' }).toString());
+    if (status !== 200 || !data || !data.data) return [];
+    return data.data.map(slim).filter((c) => c.img).slice(0, 60);
+  }
+
+  return { resolveEntries, searchTokens, norm };
 })();

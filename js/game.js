@@ -26,10 +26,9 @@ OG.game = (function () {
 
   // players: [{ id, deck: { commanders: [{id,name,img,back}], cards: [{id,qty,name,img,back}] } }] (nur Spieler mit Deck)
   function create(players) {
-    const game = { v: 1, cards: {}, zones: {}, order: [] };
-    let n = 0;
+    const game = { v: 1, cards: {}, zones: {}, order: [], n: 0, dmg: {} };   // dmg[opfer][commander-iid] = Commander-Schaden
     const add = (owner, c, cmd) => {
-      const iid = 'c' + (++n);
+      const iid = 'c' + (++game.n);
       game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, art: c.art || null, artBack: c.artBack || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null };
       return iid;
     };
@@ -46,7 +45,12 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, tax: (game.casts && game.casts[iid]) || 0 }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, token: !!c.token, tax: (game.casts && game.casts[iid]) || 0 }; };
+
+  // Bilder nur von Scryfall annehmen (Daten kommen von anderen Rechnern)
+  const okUrl = (s) => typeof s === 'string' && s.startsWith('https://cards.scryfall.io/') && s.length < 300;
+  // Markenarten: feste Kürzel oder eigener Name (kurz, nur Text)
+  const counterKind = (k) => String(k || '').replace(/[<>"'&]/g, '').trim().slice(0, 20);
 
   // ---------------------------------------------------------------------------
   // Aktionen (Etappe 4). Jeder darf nur seine eigenen Karten anfassen.
@@ -62,6 +66,10 @@ OG.game = (function () {
   //   { a: 'untapAll' }                    – alle eigenen Karten enttappen
   //   { a: 'shuffle' }                     – Bibliothek mischen
   //   { a: 'tax', iid, d }                 – Commander-Steuer von Hand korrigieren (d = +1/−1 Wirkung, je 2 Mana)
+  //   { a: 'token', card, n, x, y }         – Spielstein(e) erzeugen (Bild von Scryfall)
+  //   { a: 'copy', iid, x, y }              – Kopie einer Spielfeldkarte als Spielstein (Klon-Effekte)
+  //   { a: 'counter', iid, kind, d }        – Marke +1/−1 (kind z. B. '+1/+1', '-1/-1', 'Ladung' oder eigener Name)
+  //   { a: 'cmdDmg', cmd, d }               – erhaltenen Commander-Schaden +1/−1 (Leben passt net.js an)
   // Rückgabe: Text für das Spielprotokoll (später) oder null, wenn nichts passiert ist.
   // ---------------------------------------------------------------------------
   const clamp01 = (v) => Math.min(Math.max(Number(v) || 0, 0), 0.97);
@@ -103,12 +111,18 @@ OG.game = (function () {
         if (!from) return null;
         if (from.zone === act.to && act.to !== 'battlefield' && act.to !== 'library') return null;
         const old = from.zone === 'battlefield' ? z.battlefield.splice(from.i, 1)[0] : (z[from.zone].splice(from.i, 1), null);
+        if (game.cards[act.iid].token && act.to !== 'battlefield') {
+          delete game.cards[act.iid];   // Spielsteine hören auf zu existieren, sobald sie das Spielfeld verlassen
+          changed = true;
+          break;
+        }
         if (act.to === 'battlefield') {
           const faceDown = act.faceDown === true && !!game.cards[act.iid].morph;   // verdeckt nur Morph/Megamorph/Disguise
           const area = AREAS.includes(act.area) ? act.area : (game.cards[act.iid].land && !faceDown ? 'land' : 'main');
           const spot = act.x == null ? freeSpot(z, area) : { x: clamp01(act.x), y: area === 'land' ? 0 : clamp01(act.y) };
           z.battlefield.push({ iid: act.iid, x: spot.x, y: spot.y, tapped: old ? old.tapped : false, faceDown, fd: faceDown ? game.cards[act.iid].morph : null,
-            flipped: act.flipped === undefined ? !!(old && old.flipped) : act.flipped === true && !!game.cards[act.iid].back, area });
+            flipped: act.flipped === undefined ? !!(old && old.flipped) : act.flipped === true && !!game.cards[act.iid].back, area,
+            counters: old && old.counters ? old.counters : undefined });
           if (from.zone === 'command') game.casts[act.iid] = (game.casts[act.iid] || 0) + 1;   // aus der Commander-Zone gewirkt
         } else if (act.to === 'library') {
           if (act.pos === 'bottom') z.library.push(act.iid); else z.library.unshift(act.iid);
@@ -171,6 +185,54 @@ OG.game = (function () {
         z.library = shuffle(z.library);
         changed = z.library.length > 1;
         break;
+      case 'token':      // Spielstein(e) erzeugen: { card: { name, img, back }, n, x, y }
+      case 'copy': {     // Kopie einer Karte vom Spielfeld (auch vom Gegner) als Spielstein: { iid, x, y }
+        let src;
+        if (act.a === 'copy') {
+          for (const p of game.order) {
+            const b = game.zones[p].battlefield.find((x) => x.iid === act.iid);
+            if (b && (!b.faceDown || p === pid)) src = game.cards[act.iid];
+          }
+          if (!src) return null;
+        } else {
+          const c = act.card || {};
+          if (!okUrl(c.img) || (c.back != null && !okUrl(c.back))) return null;
+          src = { name: String(c.name || 'Spielstein').slice(0, 150), img: c.img, back: c.back || null };
+        }
+        const n = act.a === 'copy' ? 1 : Math.min(Math.max(Math.trunc(Number(act.n)) || 1, 1), 20);
+        const base = act.x == null ? freeSpot(z, 'main') : { x: clamp01(act.x), y: clamp01(act.y) };
+        for (let i = 0; i < n; i++) {
+          const iid = 'c' + (++game.n);
+          game.cards[iid] = { cid: null, owner: pid, name: src.name, img: src.img, back: src.back || null, cmd: false, land: false, landBack: false, morph: null, token: true };
+          // mehrere Spielsteine leicht versetzt nebeneinander (≈ ein Rasterplatz)
+          z.battlefield.push({ iid, x: clamp01(base.x + (i % 10) * 0.0612), y: clamp01(base.y + Math.floor(i / 10) * 0.08), tapped: false, area: 'main' });
+        }
+        changed = true;
+        break;
+      }
+      case 'counter': {  // Marke auf eigener Spielfeldkarte: { iid, kind, d }
+        if (!own(act.iid)) return null;
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        const kind = counterKind(act.kind);
+        if (!b || !kind) return null;
+        b.counters = b.counters || {};
+        const next = Math.min(Math.max((b.counters[kind] || 0) + (act.d > 0 ? 1 : -1), 0), 99);
+        if (next === (b.counters[kind] || 0)) return null;
+        if (next) b.counters[kind] = next; else delete b.counters[kind];
+        changed = true;
+        break;
+      }
+      case 'cmdDmg': {   // Commander-Schaden, den ICH von einem Commander bekommen habe: { cmd, d }
+        const c = game.cards[act.cmd];
+        if (!c || !c.cmd) return null;
+        game.dmg[pid] = game.dmg[pid] || {};
+        const cur = game.dmg[pid][act.cmd] || 0;
+        const next = Math.min(Math.max(cur + (act.d > 0 ? 1 : -1), 0), 99);
+        if (next === cur) return null;
+        game.dmg[pid][act.cmd] = next;
+        changed = true;
+        break;
+      }
       case 'tax': {
         if (!own(act.iid) || !game.cards[act.iid].cmd) return null;
         const d = act.d > 0 ? 1 : -1;
@@ -196,15 +258,15 @@ OG.game = (function () {
         // Verdeckte Karten: Gegner erfahren nur, dass dort eine verdeckte Karte liegt – Name und Bild werden nicht verschickt
         battlefield: z.battlefield.map((b) => {
           const pos = { x: b.x, y: b.y, tapped: !!b.tapped, area: b.area || 'main' };
-          if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckt', img: null, back: null, faceDown: true, fd: b.fd || 'morph', ...pos };
-          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, fd: b.faceDown ? (b.fd || 'morph') : null, ...pos };
+          if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckt', img: null, back: null, faceDown: true, fd: b.fd || 'morph', counters: b.counters, ...pos };
+          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, fd: b.faceDown ? (b.fd || 'morph') : null, counters: b.counters, ...pos };
         }),
         graveyard: z.graveyard.map((iid) => pub(game, iid)),
         exile: z.exile.map((iid) => pub(game, iid)),
         command: z.command.map((iid) => pub(game, iid)),
       };
     }
-    return { v: game.v, order: game.order, zones };
+    return { v: game.v, order: game.order, zones, dmg: game.dmg || {} };
   }
 
   return { create, viewFor, apply, ZONES };
