@@ -577,3 +577,8 @@ body.in-game .opp { display: grid; grid-template-columns: 108px minmax(0, 1fr); 
 .opp-info .opp-cmd .card.art { --cw: 50px; }
 body.in-game .opp > .bf-small { height: auto; min-height: 0; }
 body.aiming #table [data-target-pid]:hover > .opp-info { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Commander-Schaden direkt neben dem Namen (Nutzerwunsch) */
+.opp-name-row { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.opp-name-row .opp-name { flex: 1; min-width: 0; }
+.opp-name-row .cmd-dmg { flex: none; font-size: 11px; padding: 0 4px; gap: 2px; }
+.opp-name-row .cmd-dmg .ic { width: 11px; height: 11px; }

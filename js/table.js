@@ -145,12 +145,12 @@ OG.table = (function () {
     const chips = [
       z.looking ? `<span class="opp-looking" title="${z.looking === 'search' ? 'durchsucht gerade die Bibliothek' : `schaut gerade die obersten ${z.peekN} Karten an`}">${OG.icon(z.looking === 'search' ? 'search' : 'eye')}${z.looking === 'search' ? '' : ' ' + z.peekN}</span>` : '',
       z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mull. ${z.mulligans}</span>` : '',
-      statusChips(pid), manaChips(pid), cmdDamageChips(pid, z),
+      statusChips(pid), manaChips(pid),
       p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : '',
     ].join('');
     return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
       <div class="opp-info">
-        <div class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</div>
+        <div class="opp-name-row"><span class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>${cmdDamageChips(pid, z)}</div>
         <div class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</div>
         <div class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
