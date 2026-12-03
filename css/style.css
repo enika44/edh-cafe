@@ -507,3 +507,33 @@ body.in-game .me-area { display: grid; grid-template-columns: 214px 1fr; grid-te
 .cnt-chip.some { color: var(--text); border-color: var(--accent); }
 .cnt-chip[data-cnt="poison"].some b { color: var(--ok); }
 .cnt-chip[data-cnt="storm"].some b { color: var(--warn); }
+
+/* ---------- Schmale Zählerleiste ganz links (Nutzervorschlag), Länderreihe wieder Teil des Spielfelds ---------- */
+body.in-game .me-area { grid-template-columns: 58px 1fr; grid-template-rows: 1fr auto; }
+.me-area > .me-strip { grid-column: 1; grid-row: 1 / 3; }
+.me-area > .bf-own { grid-column: 2; grid-row: 1; min-height: 0; }
+.me-area > .me-bar { grid-column: 2; grid-row: 2; }
+.bf-own .bf-lands { height: 132px; flex: none; }
+.me-area.active > .me-strip, .me-area.active > .me-bar { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.me-strip { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 5px 4px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; overflow-y: auto; }
+.me-strip .life-big { flex-direction: column; gap: 0; font-size: 20px; padding: 4px 0; }
+.me-strip .life-big .ic { width: 18px; height: 18px; }
+.me-strip .cnt-chip { flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 2px 0; }
+.me-strip .cnt-chip span { display: none; }   /* Bezeichnung steht im Tooltip */
+.me-strip .cnt-chip b { margin: 0; font-size: 13px; }
+.me-strip .cnt-chip .ic { width: 14px; height: 14px; }
+.strip-sep { height: 1px; background: var(--line); margin: 2px 2px; flex: none; }
+.me-strip .mana { flex: none; height: 22px; font-size: 11px; }
+.me-strip .mana-clear { height: 20px; justify-content: center; }
+.me-strip .strip-btn { justify-content: center; padding: 4px 0; }
+.me-strip .strip-btn .ic { width: 16px; height: 16px; }
+
+/* Mana mit Scryfall-Symbolen: blass = leer, kräftig + Zahl = im Pool */
+.me-strip .mana { background: none; border: 1px solid transparent; height: 28px; padding: 0 4px; gap: 4px; justify-content: center; opacity: .45; color: var(--text); }
+.me-strip .mana:hover { opacity: .8; border-color: var(--line); }
+.me-strip .mana.some { opacity: 1; box-shadow: none; border-color: var(--accent); }
+.mana-sym { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.me-strip .mana b { font-size: 13px; }
+.mana-pip { background: none; padding: 0; gap: 1px; color: var(--text); min-width: 0; height: auto; }
+.mana-pip .mana-sym { width: 15px; height: 15px; }
+.mana-pip b { font-size: 12px; }

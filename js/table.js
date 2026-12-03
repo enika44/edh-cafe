@@ -26,6 +26,8 @@ OG.table = (function () {
     cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' },    // tmkm/21
   };
   const MANA = [['W', 'Weiß'], ['U', 'Blau'], ['B', 'Schwarz'], ['R', 'Rot'], ['G', 'Grün'], ['C', 'Farblos']];
+  // Mana-Symbole von Scryfall (Nutzerwunsch); lädt eines nicht, steht der Buchstabe da
+  const manaSym = (c) => `<img class="mana-sym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${c}" draggable="false" onerror="this.replaceWith(document.createTextNode('${c}'))">`;
   const LAND_X0 = 46; // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
@@ -170,7 +172,7 @@ OG.table = (function () {
     const pool = ((st.view && st.view.mana) || {})[pid] || {};
     const list = MANA.filter(([c]) => pool[c]);
     if (!list.length) return '';
-    return `<span class="opp-mana" title="Mana-Pool">${list.map(([c, label]) => `<span class="mana-pip m-${c}" title="${label}">${pool[c]}</span>`).join('')}</span>`;
+    return `<span class="opp-mana" title="Mana-Pool">${list.map(([c, label]) => `<span class="mana-pip" title="${label}">${manaSym(c)}<b>${pool[c]}</b></span>`).join('')}</span>`;
   }
 
   // Commander-Schaden, den ICH vom Commander dieses Gegners bekommen habe (je Commander ein Zähler, Partner getrennt).
@@ -211,27 +213,25 @@ OG.table = (function () {
     const pool = (view.mana || {})[meId] || {};
     root.innerHTML = `${opps}
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
-        <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
-        <div class="me-col">
+        <div class="me-strip" title="Deine Zähler: Klick +1, Rechtsklick −1">
           <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
-          <div class="cnt-row" title="Zähler: Klick +1, Rechtsklick −1">
-            ${cntChip('poison', 'droplet', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
-            ${cntChip('storm', 'zap', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
-            ${cntChip('energy', 'battery', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
-            ${cntChip('exp', 'star', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
-          </div>
-          <div class="mana-row" title="Mana-Pool, z. B. aus Rituals: Klick +1, Rechtsklick −1. Leert sich beim Zugwechsel.">
-            ${MANA.map(([c, label]) => `<button class="mana m-${c}${pool[c] ? ' some' : ''}" data-mana="${c}" title="${label}: Klick +1, Rechtsklick −1">${c}<b>${pool[c] || ''}</b></button>`).join('')}
-            <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
-          </div>
-          <div class="me-buttons">
-            <button data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')} Ziehen</button>
-            <button data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')} Enttappen</button>
-            <button data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
-          </div>
-          <button class="tok-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')} Spielstein erzeugen</button>
+          ${cntChip('poison', 'droplet', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
+          ${cntChip('storm', 'zap', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
+          ${cntChip('energy', 'battery', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
+          ${cntChip('exp', 'star', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
+          <div class="strip-sep"></div>
+          ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
+          <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
+          <div class="strip-sep"></div>
+          <button class="strip-btn" data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')}</button>
+          <button class="strip-btn" data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')}</button>
+          <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')}</button>
+          <button class="strip-btn" data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
         </div>
-        <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-label">${OG.icon('mountain')} Länder</span>${slots(lands, true, 'land')}</div>
+        <div class="bf bf-own">
+          <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
+          <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-label">${OG.icon('mountain')} Länder</span>${slots(lands, true, 'land')}</div>
+        </div>
         <div class="me-bar">
           <div class="bar-block me-cmd" data-drop="command" title="Commander-Zone">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
           <div class="hand-area" data-drop="hand" title="Deine Hand – sehen nur du. Doppelklick = ausspielen, Rechtsklick = Menü, Maus darüber = groß ansehen">

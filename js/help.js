@@ -36,13 +36,13 @@ OG.help = (function () {
         <section>
           <h3>Zähler</h3>
           ${rows([
-            ['Leben', 'Spalte unten links: <b>Klick +1, Rechtsklick −1</b>, gedrückt halten zählt in 5er-Schritten (links hoch, rechts runter)'],
-            ['Gift, Storm, Energie, Erfahrung', 'Kleine Felder darunter: Klick +1, Rechtsklick −1. Storm gilt für alle und springt beim Zugwechsel auf 0.'],
-            ['Mana-Pool', 'Spalte unten links: W U B R G C – Klick +1, Rechtsklick −1, × leert. Leert sich beim Zugwechsel; die anderen sehen deinen Pool.'],
+            ['Leben', 'Schmale Leiste ganz links: <b>Klick +1, Rechtsklick −1</b>, gedrückt halten zählt in 5er-Schritten (links hoch, rechts runter)'],
+            ['Gift, Storm, Energie, Erfahrung', 'Felder darunter (nur Symbol + Zahl, Name im Tooltip): Klick +1, Rechtsklick −1. Storm gilt für alle und springt beim Zugwechsel auf 0.'],
+            ['Mana-Pool', 'Mana-Symbole in der Leiste links – Klick +1, Rechtsklick −1, × leert. Leert sich beim Zugwechsel; die anderen sehen deinen Pool.'],
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
             ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
-            ['Spielsteine', 'Knopf „Spielstein erzeugen“ (Spalte unten links): suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
-            ['Monarch, Initiative', 'Knopf „…“ neben „Enttappen“'],
+            ['Spielsteine', 'Knopf + in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
+            ['Ziehen, Enttappen, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Hand = ziehen, Pfeil = enttappen, + = Spielstein, … = Monarch/Initiative)'],
           ])}
         </section>
         <section>
