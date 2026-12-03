@@ -27,11 +27,14 @@ OG.game = (function () {
     return a;
   }
 
+  // Kartentypen (für den Typen-Zähler am Friedhof, z. B. Tarmogoyf/Delirium)
+  const CARD_TYPES = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
   // Stärke/Widerstand ("2/3", auch "*/*" oder "1+*/2") und Loyalität ("4", "X") – nur kurze, harmlose Texte annehmen
   const okStat = (s, pt) => typeof s === 'string' && s.length <= (pt ? 11 : 4) && (pt ? /^[0-9*+\-X½.?∞]+\/[0-9*+\-X½.?∞]+$/ : /^[0-9*+\-X½?]+$/).test(s);
   function statsOf(c) {
     c = c || {};
-    return { pt: okStat(c.pt, true) ? c.pt : null, pt2: okStat(c.pt2, true) ? c.pt2 : null, loy: okStat(c.loy) ? c.loy : null, loy2: okStat(c.loy2) ? c.loy2 : null };
+    const types = Array.isArray(c.types) ? [...new Set(c.types.filter((t) => CARD_TYPES.includes(t)))] : [];
+    return { pt: okStat(c.pt, true) ? c.pt : null, pt2: okStat(c.pt2, true) ? c.pt2 : null, loy: okStat(c.loy) ? c.loy : null, loy2: okStat(c.loy2) ? c.loy2 : null, types };
   }
 
   // players: [{ id, deck: { commanders: [{id,name,img,back}], cards: [{id,qty,name,img,back}] } }] (nur Spieler mit Deck)
@@ -59,7 +62,7 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, token: !!c.token, tax: (game.casts && game.casts[iid]) || 0, pt: c.pt || null, pt2: c.pt2 || null, loy: c.loy || null, loy2: c.loy2 || null }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, token: !!c.token, tax: (game.casts && game.casts[iid]) || 0, pt: c.pt || null, pt2: c.pt2 || null, loy: c.loy || null, loy2: c.loy2 || null, types: c.types || [] }; };
 
   // Bilder nur von Scryfall annehmen (Daten kommen von anderen Rechnern)
   const okUrl = (s) => typeof s === 'string' && s.startsWith('https://cards.scryfall.io/') && s.length < 300;

@@ -24,6 +24,16 @@ OG.deck = (function () {
   // Land nach der Vorderseite (für die feste Länderreihe auf dem Spielfeld)
   const isLand = (card) => /\bLand\b/.test((card.typeLine || '').split(' // ')[0]);
   const isLandBack = (card) => /\bLand\b/.test((card.typeLine || '').split(' // ')[1] || '');   // Rückseite (z. B. modale doppelseitige Karten)
+  // Kartentypen, wie sie im Friedhof zählen (für Tarmogoyf/Delirium): Split-Karten mit beiden Hälften,
+  // alle anderen mehrteiligen Karten (doppelseitig, Abenteuer, Flip) nur mit dem ersten Teil (Vorderseite)
+  const TYPE_WORDS = { Artifact: 'artifact', Battle: 'battle', Creature: 'creature', Enchantment: 'enchantment', Instant: 'instant', Kindred: 'kindred', Tribal: 'kindred', Land: 'land', Planeswalker: 'planeswalker', Sorcery: 'sorcery' };
+  function cardTypes(card) {
+    const parts = String(card.typeLine || '').split(' // ');
+    const use = card.layout === 'split' ? parts : parts.slice(0, 1);
+    const out = new Set();
+    use.forEach((p) => p.split(/\s+[—-]\s+/)[0].split(/\s+/).forEach((w) => { if (TYPE_WORDS[w]) out.add(TYPE_WORDS[w]); }));
+    return [...out];
+  }
   // Verdeckt spielbar als 2/2 (Nutzerwunsch: nur echte Morph-Karten; Megamorph zählt dazu, Disguise ist dasselbe mit Ward 2)
   function morphKind(card) {
     const kw = card.keywords || [];
@@ -88,8 +98,8 @@ OG.deck = (function () {
     const cmdIds = new Set(deck.commanders.map((c) => c.id));
     return {
       name: deck.name.slice(0, 60),
-      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack, art: c.art, artBack: c.artBack, pt: c.pt, pt2: c.pt2, loy: c.loy, loy2: c.loy2 })),
-      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, art: r.card.art, artBack: r.card.artBack, land: isLand(r.card), landBack: isLandBack(r.card), morph: morphKind(r.card), pt: r.card.pt, pt2: r.card.pt2, loy: r.card.loy, loy2: r.card.loy2 }))
+      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack, art: c.art, artBack: c.artBack, pt: c.pt, pt2: c.pt2, loy: c.loy, loy2: c.loy2, types: cardTypes(c) })),
+      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, art: r.card.art, artBack: r.card.artBack, land: isLand(r.card), landBack: isLandBack(r.card), morph: morphKind(r.card), pt: r.card.pt, pt2: r.card.pt2, loy: r.card.loy, loy2: r.card.loy2, types: cardTypes(r.card) }))
         .filter((r) => r.qty > 0),
       total: deck.total,
     };

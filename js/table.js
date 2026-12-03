@@ -213,7 +213,7 @@ OG.table = (function () {
     const top = list.length ? list[list.length - 1] : null;
     return `<div class="pile" data-drop="${own ? zone : ''}" data-pile="${pid}:${zone}" title="${ZONE_NAME[zone]}: ${list.length} – anklicken zum Ansehen">
       <div class="pile-card">${top ? card(top, own ? zone : null) : '<div class="card empty"></div>'}</div>
-      <div class="pile-label">${OG.icon(icon)} <b>${list.length}</b></div>
+      <div class="pile-label">${OG.icon(icon)} <b>${list.length}</b>${zone === 'graveyard' ? graveTypeChip(list) : ''}</div>
     </div>`;
   }
 
@@ -243,7 +243,7 @@ OG.table = (function () {
         <span class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
           <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
-          <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('tombstone')} ${z.graveyard.length}</button>
+          <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('tombstone')} ${z.graveyard.length}</button>${graveTypeChip(z.graveyard)}
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
         </span>
         ${tax}${chips}
@@ -309,6 +309,16 @@ OG.table = (function () {
   }
 
   // kleines Zählerfeld in der linken Spalte: Klick +1, Rechtsklick −1 (Nutzerwunsch, spart Knöpfe)
+  // Kartentypen im Friedhof (Nutzerwunsch, z. B. Delirium) und in allen Friedhöfen zusammen (Tarmogoyf)
+  const TYPE_DE = { artifact: 'Artefakt', battle: 'Kampf', creature: 'Kreatur', enchantment: 'Verzauberung', instant: 'Spontanzauber', kindred: 'Kindred', land: 'Land', planeswalker: 'Planeswalker', sorcery: 'Hexerei' };
+  const graveTypes = (lists) => { const s = new Set(); lists.forEach((l) => (l || []).forEach((c) => (c.types || []).forEach((t) => s.add(t)))); return [...s].sort((a, b) => (TYPE_DE[a] || a).localeCompare(TYPE_DE[b] || b, 'de')); };
+  const typeList = (types) => (types.length ? types.map((t) => TYPE_DE[t] || t).join(', ') : 'keine');
+  function graveTypeChip(list) {
+    if (!list || !list.length) return '';
+    const t = graveTypes([list]);
+    return `<span class="grave-types" title="Verschiedene Kartentypen in diesem Friedhof: ${t.length} (${typeList(t)})">${OG.icon('shapes')}${t.length}</span>`;
+  }
+
   function cntChip(kind, icon, label, n, title) {
     return `<button class="cnt-chip${n ? ' some' : ''}" data-cnt="${kind}" title="${title} – Klick +1, Rechtsklick −1">${OG.icon(icon)}<span>${label}</span><b>${n}</b></button>`;
   }
@@ -457,6 +467,7 @@ OG.table = (function () {
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
           ${cntChip('energy', 'zap', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
           ${cntChip('exp', 'graduation-cap', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
+          ${(() => { const t = graveTypes(view.order.map((id) => (view.zones[id] || {}).graveyard)); return `<div class="cnt-chip type-total${t.length ? ' some' : ''}" title="Verschiedene Kartentypen in allen Friedhöfen zusammen (z. B. für Tarmogoyf): ${t.length} – ${typeList(t)}">${OG.icon('shapes')}<span>Typen</span><b>${t.length}</b></div>`; })()}
           <div class="strip-sep"></div>
           ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>

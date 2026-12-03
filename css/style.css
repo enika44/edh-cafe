@@ -672,3 +672,10 @@ body.in-game .opp > .bf-small { flex: 1; min-height: 0; }
 /* Kartenköpfe der Gegner: Plakette sitzt unten rechts im sichtbaren Ausschnitt */
 .card.art .stat { font-size: clamp(9px, calc(var(--cw) * .17), 14px); right: 1px; bottom: 1px; }
 .morph-token .stat { position: absolute; }
+
+/* ---------- Kartentypen im Friedhof (Nutzerwunsch 2026-12-03: Tarmogoyf, Delirium) ---------- */
+.grave-types { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 4px; line-height: 15px; cursor: help; }
+.grave-types .ic { width: 10px; height: 10px; }
+.opp-head .grave-types { margin-left: -4px; flex: none; }
+.cnt-chip.type-total { cursor: help; display: flex; background: var(--row-hover); border: 1px solid var(--line); border-radius: 8px; }
+.cnt-chip.type-total.some { border-color: var(--line); }   /* nur Anzeige, nicht anklickbar */
