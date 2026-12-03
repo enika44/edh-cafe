@@ -83,6 +83,7 @@ OG.game = (function () {
   //   { a: 'endTurn' } / { a: 'storm', d }      – Zug beenden (wer dran ist oder Gastgeber), Storm-Zähler ±1 (setzt sich beim Zugwechsel zurück)
   //   { a: 'pcount', kind, d }              – eigene Zähler 'energy' | 'exp'
   //   { a: 'mana', color, d } / { a: 'manaClear' } – eigener Mana-Pool (W U B R G C), leert sich beim Zugwechsel
+  //   { a: 'arrow', from, to, label } / { a: 'arrowClear' } – Ziel-Pfeil (von eigener Karte oder sich selbst auf Karte/Spieler), weg beim Zugwechsel
   //   { a: 'designate', what, take }        – Monarch/Initiative nehmen (take) oder abgeben
   //   { a: 'roll', kind }                   – 'd6' | 'd20' | 'coin' | 'first' (zufälliger Startspieler)
   // Rückgabe: Text für das Spielprotokoll (später) oder null, wenn nichts passiert ist.
@@ -318,6 +319,7 @@ OG.game = (function () {
         game.turn = { pid: game.order[(i + 1) % game.order.length], n: game.turn.n + 1 };
         game.storm = 0;   // Storm zählt Zauber pro Zug
         game.mana = {};   // Mana-Pools leeren sich spätestens beim Zugwechsel
+        game.arrows = []; // Ziel-Pfeile gelten nur für den laufenden Zug
         changed = true;
         break;
       }
@@ -325,6 +327,31 @@ OG.game = (function () {
         const next = Math.min(Math.max((game.storm || 0) + (act.d > 0 ? 1 : -1), 0), 999);
         if (next === (game.storm || 0)) return null;
         game.storm = next; changed = true;
+        break;
+      }
+      case 'arrow': {    // Ziel-Pfeil: { from: {iid}|{pid}, to: {iid}|{pid}, label } – alle sehen ihn
+        const onField = (iid) => game.order.some((p) => game.zones[p].battlefield.some((b) => b.iid === iid));
+        const f = act.from || {}, t = act.to || {};
+        let from;
+        if (typeof f.iid === 'string') {
+          if (!own(f.iid) || !(onField(f.iid) || z.command.includes(f.iid))) return null;   // eigene Karte auf dem Feld / in der Commander-Zone
+          from = { iid: f.iid };
+        } else from = { pid };                                                            // sonst vom Spieler selbst
+        let to;
+        if (typeof t.iid === 'string' && game.cards[t.iid] && onField(t.iid)) to = { iid: t.iid };
+        else if (typeof t.pid === 'string' && game.order.includes(t.pid)) to = { pid: t.pid };
+        else return null;
+        game.arrows = (game.arrows || []).slice(-11);   // höchstens 12 gleichzeitig
+        game.arrowN = (game.arrowN || 0) + 1;
+        game.arrows.push({ id: game.arrowN, by: pid, from, to, label: String(act.label || '').slice(0, 40) });
+        changed = true;
+        break;
+      }
+      case 'arrowClear': {  // eigene Pfeile entfernen
+        const before = (game.arrows || []).length;
+        game.arrows = (game.arrows || []).filter((a) => a.by !== pid);
+        if (game.arrows.length === before) return null;
+        changed = true;
         break;
       }
       case 'mana': {     // eigener Mana-Pool (z. B. aus Rituals): { color: W|U|B|R|G|C, d }
@@ -487,6 +514,17 @@ OG.game = (function () {
       case 'reveal': return `zeigt allen: ${(game.reveal.iids || []).map((iid) => (game.cards[iid] || {}).name).join(', ')}`;
       case 'endTurn': return `beendet den Zug – @${game.turn.pid}@ ist dran`;
       case 'manaClear': return 'leert den Mana-Pool';
+      case 'arrowClear': return 'entfernt seine Pfeile';
+      case 'arrow': {
+        const a = game.arrows[game.arrows.length - 1];
+        const cardName = (iid) => {
+          for (const p of game.order) { const b = game.zones[p].battlefield.find((x) => x.iid === iid); if (b) return b.faceDown ? 'eine verdeckte Karte' : game.cards[iid].name; }
+          return game.cards[iid] ? game.cards[iid].name : '?';
+        };
+        const src = a.from.iid ? cardName(a.from.iid) : (a.label || '');
+        const dst = a.to.pid ? (a.to.pid === pid ? 'sich selbst' : '@' + a.to.pid + '@') : cardName(a.to.iid);
+        return src ? `zielt mit ${src} auf ${dst}` : `zielt auf ${dst}`;
+      }
       case 'pcount': return `${act.kind === 'exp' ? 'Erfahrung' : 'Energie'}: jetzt ${(game.pc[pid] || {})[act.kind] || 0}`;
       case 'designate': return act.what === 'monarch' ? (act.take ? 'wird Monarch' : 'gibt den Monarch ab') : (act.take ? 'nimmt die Initiative' : 'gibt die Initiative ab');
       case 'roll': {
@@ -528,6 +566,7 @@ OG.game = (function () {
     const reveal = game.reveal ? { id: game.reveal.id, by: game.reveal.pid, top: game.reveal.top, cards: game.reveal.iids.filter((iid) => game.cards[iid]).map((iid) => pub(game, iid)) } : null;
     return { v: game.v, order: game.order, zones, dmg: game.dmg || {}, reveal,
       log: (game.log || []).slice(-50).map((e) => ({ id: e.id, pid: e.pid, text: e.text })),
+      arrows: game.arrows || [],
       mana: game.mana || {},
       turn: game.turn || null, storm: game.storm || 0, pc: game.pc || {}, monarch: game.monarch || null, initiative: game.initiative || null, roll: game.roll || null };
   }

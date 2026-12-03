@@ -47,6 +47,16 @@ OG.help = (function () {
           ])}
         </section>
         <section>
+          <h3>Ziel-Pfeile (Fähigkeiten und Zauber)</h3>
+          ${rows([
+            ['Von einer Karte', 'Rechtsklick auf deine Karte (Spielfeld oder Commander-Zone) → „Auf Ziel zeigen“, dann das Ziel anklicken'],
+            ['Zauber aus der Hand', 'Rechtsklick auf die Handkarte → „Zauber auf Ziel richten“ – der Pfeil startet bei dir, der Kartenname steht daneben'],
+            ['Von dir selbst', 'Fadenkreuz-Knopf in der Leiste links'],
+            ['Ziele', 'jede Karte auf einem Spielfeld oder ein Spieler (Kopf eines Gegners, deine Leiste). Esc bricht ab.'],
+            ['Weg damit', 'Knopf „Pfeile weg“ oben oder automatisch beim Zugwechsel. Jeder Spieler hat seine Farbe.'],
+          ])}
+        </section>
+        <section>
           <h3>Zug, Würfel, Protokoll (oben in der Leiste)</h3>
           ${rows([
             ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm und Mana-Pools werden geleert.'],

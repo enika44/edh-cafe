@@ -30,7 +30,7 @@ OG.table = (function () {
   const MANA = [['W', 'Weiß'], ['U', 'Blau'], ['B', 'Schwarz'], ['R', 'Rot'], ['G', 'Grün'], ['C', 'Farblos']];
   // Mana-Symbole von Scryfall (Nutzerwunsch); lädt eines nicht, steht der Buchstabe da
   const manaSym = (c) => `<img class="mana-sym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${c}" draggable="false" onerror="this.replaceWith(document.createTextNode('${c}'))">`;
-  const LAND_X0 = 46; // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
+  const LAND_X0 = GRID_PAD + GRID_W; // Länderreihe beginnt eine Rasterstufe rechts (Platz für die Beschriftung „Länder“), so liegen beide Raster genau übereinander
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
   let st = { view: null, players: [], meId: null, act: () => {}, openPile: null };
@@ -140,7 +140,7 @@ OG.table = (function () {
   function opponent(pid, p, z) {
     const hand = typeof z.hand === 'number' ? z.hand : z.hand.length;
     const active = st.view.turn && st.view.turn.pid === pid;
-    return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}">
+    return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
       <div class="opp-head">
         <span class="pname">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>
         <span class="opp-counts">
@@ -167,6 +167,91 @@ OG.table = (function () {
   // kleines Zählerfeld in der linken Spalte: Klick +1, Rechtsklick −1 (Nutzerwunsch, spart Knöpfe)
   function cntChip(kind, icon, label, n, title) {
     return `<button class="cnt-chip${n ? ' some' : ''}" data-cnt="${kind}" title="${title} – Klick +1, Rechtsklick −1">${OG.icon(icon)}<span>${label}</span><b>${n}</b></button>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ziel-Pfeile (Nutzerwunsch): Zielen starten → Ziel anklicken (Karte auf einem Spielfeld oder Spieler)
+  // ---------------------------------------------------------------------------
+  const ARROW_COLORS = ['#a885f0', '#f2b45a', '#6fcf97', '#7ab8f5'];
+  let aim = null;   // { from: {iid}|{}, label }
+
+  function startAim(from, label) {
+    aim = { from, label: label || '' };
+    document.body.classList.add('aiming');
+    closeMenu();
+    showToast(`${OG.icon('crosshair')} <span>Ziel anklicken: eine Karte auf einem Spielfeld oder einen Spieler · <b>Esc</b> bricht ab</span>`);
+  }
+  function stopAim() {
+    aim = null;
+    document.body.classList.remove('aiming');
+    const t = document.getElementById('table-toast'); if (t) t.hidden = true;
+  }
+
+  // Mittelpunkt eines Pfeil-Endes auf dem Bildschirm (Karte oder Spielerbereich); null = gerade nicht sichtbar
+  function anchor(end, viewerSide) {
+    let el = null;
+    if (end.iid) el = document.querySelector(`#table .bf .card[data-iid="${CSS.escape(end.iid)}"], #table .me-cmd .card[data-iid="${CSS.escape(end.iid)}"], #table .opp-cmd .card[data-iid="${CSS.escape(end.iid)}"]`);
+    else if (end.pid) el = document.querySelector(`#table [data-target-pid="${CSS.escape(end.pid)}"]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return null;
+    // Spieler: Pfeil auf die Kopfzeile bzw. das Leben zeigen, nicht auf die Mitte des ganzen Bereichs
+    if (end.pid) {
+      const head = el.querySelector('.opp-head, .life-big');
+      if (head) { const h = head.getBoundingClientRect(); return { x: h.left + h.width / 2, y: h.top + h.height / 2 }; }
+    }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function drawArrows() {
+    let svg = document.getElementById('arrow-layer');
+    const arrows = (st.view && st.view.arrows) || [];
+    if (!arrows.length || !document.body.classList.contains('in-game')) { if (svg) svg.remove(); return; }
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = 'arrow-layer';
+      document.body.appendChild(svg);
+    }
+    const order = st.view.order || [];
+    let defs = '<defs>';
+    ARROW_COLORS.forEach((c, i) => { defs += `<marker id="ah${i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`; });
+    defs += '</defs>';
+    const parts = arrows.map((a) => {
+      const p1 = anchor(a.from), p2 = anchor(a.to);
+      if (!p1 || !p2) return '';
+      const ci = Math.max(order.indexOf(a.by), 0) % ARROW_COLORS.length, col = ARROW_COLORS[ci];
+      // leicht gebogen, damit sich Pfeile zwischen denselben Punkten nicht verdecken
+      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy) || 1, bend = Math.min(60, len / 4);
+      const cx = mx - (dy / len) * bend, cy = my + (dx / len) * bend;
+      const label = a.label ? `<text x="${cx}" y="${cy - 6}" text-anchor="middle" class="arrow-label" fill="${col}">${esc(a.label)}</text>` : '';
+      return `<path d="M${p1.x},${p1.y} Q${cx},${cy} ${p2.x},${p2.y}" stroke="${col}" marker-end="url(#ah${ci})" class="arrow-path"/>
+        <circle cx="${p1.x}" cy="${p1.y}" r="5" fill="${col}"/>${label}`;
+    }).join('');
+    svg.innerHTML = defs + parts;
+  }
+
+  function initAim() {
+    // Klick während des Zielens: Ziel übernehmen (vor allen anderen Klick-Wirkungen)
+    document.addEventListener('pointerdown', (e) => {
+      if (!aim || e.button !== 0) return;
+      const card = e.target.closest('#table .bf .card[data-iid]');
+      const player = !card && e.target.closest('#table [data-target-pid]');
+      if (!card && !player) return;
+      e.preventDefault(); e.stopPropagation();
+      const to = card ? { iid: card.dataset.iid } : { pid: player.dataset.targetPid };
+      st.act({ a: 'arrow', from: aim.from, to, label: aim.label });
+      stopAim();
+      swallowClick = true;   // der folgende Klick soll nichts anderes auslösen (z. B. Commander-Schaden im Gegnerkopf)
+    }, true);
+    let swallowClick = false;
+    document.addEventListener('click', (e) => {
+      if (swallowClick) { swallowClick = false; e.stopPropagation(); return; }
+      if (e.target.closest('#table [data-ui="aim"]')) { startAim({}); e.stopPropagation(); return; }
+      if (aim) e.stopPropagation();   // während des Zielens lösen andere Klicks nichts aus
+    }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && aim) stopAim(); });
+    window.addEventListener('resize', drawArrows);
   }
 
   // Mana-Pool eines Gegners (nur wenn etwas drin ist)
@@ -216,7 +301,7 @@ OG.table = (function () {
     const handScroll = (root.querySelector('.hand') || {}).scrollLeft || 0;
     root.innerHTML = `${opps}
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
-        <div class="me-strip" title="Deine Zähler: Klick +1, Rechtsklick −1">
+        <div class="me-strip" data-target-pid="${esc(meId)}" title="Deine Zähler: Klick +1, Rechtsklick −1">
           <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
           ${cntChip('poison', 'skull', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
@@ -227,6 +312,7 @@ OG.table = (function () {
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
           <div class="strip-sep"></div>
           <button class="strip-btn" data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')}</button>
+          <button class="strip-btn" data-ui="aim" title="Auf ein Ziel zeigen (Pfeil von dir aus) – dann Karte oder Spieler anklicken">${OG.icon('crosshair')}</button>
           <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('square-plus-corner')}</button>
           <button class="strip-btn" data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
         </div>
@@ -256,6 +342,7 @@ OG.table = (function () {
     renderLib();
     renderReveal();
     renderTurnBar();
+    drawArrows();
   }
 
   // ---------------------------------------------------------------------------
@@ -396,6 +483,7 @@ OG.table = (function () {
       ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
       <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
       ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}
+      ${(v.arrows || []).some((a) => a.by === st.meId) ? `<button data-tb="arrows" title="Deine Pfeile entfernen">${OG.icon('crosshair')} Pfeile weg</button>` : ''}
       ${logTicker()}`;
     renderLogPop();
     // Würfelergebnis einmal einblenden
@@ -449,6 +537,7 @@ OG.table = (function () {
       if (!b) return;
       const k = b.dataset.tb;
       if (k === 'log') { st.logOpen = !st.logOpen; renderLogPop(); return; }
+      if (k === 'arrows') { st.act({ a: 'arrowClear' }); return; }
       if (k === 'end') st.act({ a: 'endTurn' });
       else if (k === 'storm+') st.act({ a: 'storm', d: 1 });
       else if (k === 'storm-') st.act({ a: 'storm', d: -1 });
@@ -522,6 +611,7 @@ OG.table = (function () {
     const dfc = findCard(iid);
     if (zone === 'battlefield') {
       items.push({ label: 'Tappen / Enttappen', icon: 'rotate-cw', run: () => act({ a: 'tap', iid }) });
+      items.push({ label: 'Auf Ziel zeigen (Pfeil) …', icon: 'crosshair', run: () => startAim({ iid }) });
       const kw = (FD_KIND[(dfc && (dfc.fd || dfc.morph)) || 'morph'] || FD_KIND.morph).label;
       if (dfc && dfc.faceDown) items.push({ label: `Aufdecken (${kw} umdrehen)`, icon: 'eye', run: () => act({ a: 'face', iid }) });
       else {
@@ -546,7 +636,9 @@ OG.table = (function () {
       items.push({ label: 'Aufs Spielfeld', icon: 'play', run: () => playToFreeSpot(iid) });
       if (dfc && dfc.morph) items.push({ label: `Als ${dfc.morph === 'disguise' ? 'Disguise' : 'Morph'} ausspielen (verdeckt 2/2)`, icon: 'drama', run: () => playFaceDown(iid) });
     }
+    if (zone === 'command') items.push({ label: 'Auf Ziel zeigen (Pfeil) …', icon: 'crosshair', run: () => startAim({ iid }) }, '-');
     if (zone === 'hand') {
+      items.push({ label: 'Zauber auf Ziel richten (Pfeil) …', icon: 'crosshair', run: () => startAim({}, (dfc && dfc.name) || '') });
       items.push({ label: 'Allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', iids: [iid] }) },
         { label: 'Ganze Hand allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', iids: (st.view.zones[st.meId].hand || []).map((c) => c.iid) }) }, '-');
     }
@@ -715,10 +807,11 @@ OG.table = (function () {
     const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === area);
     if (area === 'land') {
       // erster Platz, an dem kein Land (auch kein halb versetztes) im Weg liegt
-      const cols = Math.max(Math.floor((W - LAND_X0 - 90) / SLOT_W) + 1, 1);
+      const x0 = GRID_PAD + SLOT_W;   // ganze Kartenplätze wie im Spielfeld darüber (erster Platz bleibt für die Beschriftung frei)
+      const cols = Math.max(Math.floor((W - x0 - 90) / SLOT_W) + 1, 1);
       const pxs = mine.map((b) => b.x * W);
       for (let col = 0; col < cols; col++) {
-        const x = col * SLOT_W + LAND_X0;
+        const x = col * SLOT_W + x0;
         if (pxs.every((bx) => Math.abs(bx - x) >= CARD_W)) { go({ a: 'move', iid, to: 'battlefield', area, x: x / W, y: 0 }); return; }
       }
       // Reihe voll: halb versetzt dazulegen, aber nie genau auf ein anderes Land
@@ -783,6 +876,7 @@ OG.table = (function () {
     st.act = act;
     initLib();
     initTurnBar();
+    initAim();
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
     // Zählerfelder der linken Spalte
     function countBy(kind, d) {
@@ -990,7 +1084,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
+  function reset() { st.openPile = null; stopAim(); { const s = document.getElementById('arrow-layer'); if (s) s.remove(); } st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();

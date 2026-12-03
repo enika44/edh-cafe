@@ -554,3 +554,10 @@ body.in-game .me-bar, body.in-game .bf-own { min-width: 0; }
 /* Zählerfelder einheitlich ohne Farbe (Nutzerwunsch): kein farbiger Rahmen, keine farbigen Zahlen */
 .cnt-chip.some, .me-strip .cnt-chip.some { border-color: var(--line); color: var(--muted); }
 .cnt-chip.some b, .cnt-chip[data-cnt="poison"].some b, .cnt-chip[data-cnt="storm"].some b { color: var(--text); }
+
+/* ---------- Ziel-Pfeile ---------- */
+#arrow-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 45; overflow: visible; }
+.arrow-path { fill: none; stroke-width: 3.5; stroke-linecap: round; opacity: .92; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.arrow-label { font: 700 13px system-ui, sans-serif; paint-order: stroke; stroke: rgba(10, 8, 14, .9); stroke-width: 4px; }
+body.aiming, body.aiming * { cursor: crosshair !important; }
+body.aiming #table .bf .card:hover, body.aiming #table [data-target-pid]:hover > .opp-head, body.aiming #table .me-strip:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
