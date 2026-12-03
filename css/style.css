@@ -359,8 +359,7 @@ body.in-game .bf-small { height: 142px; }
 /* ---------- Etappe 5: Marken, Gift, Commander-Schaden, Spielsteine ---------- */
 .ctrs { position: absolute; left: 3px; top: 22%; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; pointer-events: none; }
 .ctr { pointer-events: auto; font-size: 11px; font-weight: 700; line-height: 1.3; padding: 0 5px; border-radius: 9px; background: rgba(20, 16, 28, .88); color: #fff; border: 1px solid #8d84a3; white-space: nowrap; max-width: calc(var(--cw) - 6px); overflow: hidden; text-overflow: ellipsis; }
-.ctr.plus { background: #1f6b3e; border-color: #6fcf97; }
-.ctr.minus { background: #7a2420; border-color: #ff8a80; }
+/* +1/+1 und −1/−1 bewusst nicht farbig (Nutzerwunsch 2026-12-03): Farbe trägt nur die Stärke/Widerstand-Plakette rechts unten */
 .ctr.own { cursor: pointer; }
 .card.art .ctrs { top: 2px; left: 2px; }
 .card.art .ctr { font-size: 9px; padding: 0 3px; }
