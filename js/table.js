@@ -137,33 +137,33 @@ OG.table = (function () {
     </div>`;
   }
 
+  // Gegneransicht (Nutzerwunsch): links eine schmale Info-Spalte (Name, Leben, Anzahlen, Plaketten, Commander),
+  // rechts das Spielfeld über die ganze Höhe – keine Kopfzeile mehr, damit oben und links kein Platz verloren geht
   function opponent(pid, p, z) {
     const hand = typeof z.hand === 'number' ? z.hand : z.hand.length;
     const active = st.view.turn && st.view.turn.pid === pid;
+    const chips = [
+      z.looking ? `<span class="opp-looking" title="${z.looking === 'search' ? 'durchsucht gerade die Bibliothek' : `schaut gerade die obersten ${z.peekN} Karten an`}">${OG.icon(z.looking === 'search' ? 'search' : 'eye')}${z.looking === 'search' ? '' : ' ' + z.peekN}</span>` : '',
+      z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mull. ${z.mulligans}</span>` : '',
+      statusChips(pid), manaChips(pid), cmdDamageChips(pid, z),
+      p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : '',
+    ].join('');
     return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
-      <div class="opp-head">
-        <span class="pname">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>
-        <span class="opp-counts">
+      <div class="opp-info">
+        <div class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</div>
+        <div class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</div>
+        <div class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
           <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
           <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('tombstone')} ${z.graveyard.length}</button>
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
-        </span>
-        ${z.looking ? `<span class="opp-looking">${OG.icon(z.looking === 'search' ? 'search' : 'eye')} ${z.looking === 'search' ? 'durchsucht Bibliothek' : `schaut oberste ${z.peekN} an`}</span>` : ''}
-        ${z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mulligan ×${z.mulligans}</span>` : ''}
-        ${statusChips(pid)}
-        ${manaChips(pid)}
-        ${cmdDamageChips(pid, z)}
-        ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : ''}
-        <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
+        </div>
+        ${chips ? `<div class="opp-chips">${chips}</div>` : ''}
+        <div class="opp-cmd">${z.command.map((c) => card(c, null, true)).join('')}</div>
       </div>
-      <div class="opp-body">
-        <div class="opp-cmd">${z.command.map((c) => card(c, null, true)).join('') || '<div class="card art empty"></div>'}</div>
-        <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
-      </div>
+      <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
     </div>`;
   }
-
   // kleines Zählerfeld in der linken Spalte: Klick +1, Rechtsklick −1 (Nutzerwunsch, spart Knöpfe)
   function cntChip(kind, icon, label, n, title) {
     return `<button class="cnt-chip${n ? ' some' : ''}" data-cnt="${kind}" title="${title} – Klick +1, Rechtsklick −1">${OG.icon(icon)}<span>${label}</span><b>${n}</b></button>`;
@@ -197,7 +197,7 @@ OG.table = (function () {
     if (!r.width) return null;
     // Spieler: Pfeil auf die Kopfzeile bzw. das Leben zeigen, nicht auf die Mitte des ganzen Bereichs
     if (end.pid) {
-      const head = el.querySelector('.opp-head, .life-big');
+      const head = el.querySelector('.opp-life, .life-big');
       if (head) { const h = head.getBoundingClientRect(); return { x: h.left + h.width / 2, y: h.top + h.height / 2 }; }
     }
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
