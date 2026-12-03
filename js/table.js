@@ -15,7 +15,9 @@ OG.table = (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Rasterfang auf dem eigenen Spielfeld (Pixel): Kartenbreite 86 + Abstand, senkrecht halbe Kartenhöhe zum versetzten Stapeln
-  const GRID_W = 96, GRID_H = 60, GRID_PAD = 6;
+  // Raster (Nutzerwunsch): halbe Kartenbreite waagerecht, halbe Kartenhöhe senkrecht → Karten lassen sich seitlich und
+  // in der Höhe halb überlappen. SLOT_W = ein ganzer Kartenplatz (für „nächster freier Platz“), CARD_W/H = Kartengröße.
+  const GRID_W = 48, GRID_H = 60, GRID_PAD = 6, SLOT_W = 96, CARD_W = 86, CARD_H = 120;
   // Arten verdeckter 2/2-Kreaturen (Spielstein-Beschriftung)
   // img: offizielle Erinnerungskarten von Scryfall (Nutzerwunsch); Disguise und Cloak teilen sich „A Mysterious Creature“.
   // Lädt ein Bild nicht, bleibt der eigene Spielstein darunter sichtbar.
@@ -712,35 +714,65 @@ OG.table = (function () {
     const W = zone.clientWidth, H = zone.clientHeight;
     const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === area);
     if (area === 'land') {
-      const cols = Math.max(Math.floor((W - LAND_X0 - 90) / GRID_W) + 1, 1);
-      const taken = new Set(mine.map((b) => Math.round((b.x * W - LAND_X0) / GRID_W)));
+      // erster Platz, an dem kein Land (auch kein halb versetztes) im Weg liegt
+      const cols = Math.max(Math.floor((W - LAND_X0 - 90) / SLOT_W) + 1, 1);
+      const pxs = mine.map((b) => b.x * W);
       for (let col = 0; col < cols; col++) {
-        if (!taken.has(col)) { go({ a: 'move', iid, to: 'battlefield', area, x: (col * GRID_W + LAND_X0) / W, y: 0 }); return; }
+        const x = col * SLOT_W + LAND_X0;
+        if (pxs.every((bx) => Math.abs(bx - x) >= CARD_W)) { go({ a: 'move', iid, to: 'battlefield', area, x: x / W, y: 0 }); return; }
       }
-      // Reihe voll: leicht versetzt über die vorhandenen Länder legen
-      const n = mine.length - cols;
-      go({ a: 'move', iid, to: 'battlefield', area, x: ((n % cols) * GRID_W + LAND_X0 + 24) / W, y: 0 });
+      // Reihe voll: halb versetzt dazulegen, aber nie genau auf ein anderes Land
+      const p = avoidStack('land', LAND_X0, 0, null, W, 1);
+      go({ a: 'move', iid, to: 'battlefield', area, x: p.x / W, y: 0 });
       return;
     }
     go({ a: 'move', iid, to: 'battlefield', area, ...freeMainSpot() });
   }
 
-  // erster freier Rasterplatz im oberen Bereich als Anteile {x, y} (leer = Gastgeber entscheidet)
+  // erster freier Platz im oberen Bereich (keine Überlappung mit eigenen Karten) als Anteile {x, y}
   function freeMainSpot() {
     const zone = document.querySelector('.bf-big .bf-main');
     if (!zone || !st.view) return {};
     const W = zone.clientWidth, H = zone.clientHeight;
-    const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === 'main');
-    const cols = Math.max(Math.floor((W - 90) / GRID_W) + 1, 1);
-    const taken = new Set(mine.map((b) => Math.round(b.x * W / GRID_W) + ':' + Math.round(b.y * H / GRID_H)));
+    const pts = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === 'main').map((b) => [b.x * W, b.y * H]);
+    const cols = Math.max(Math.floor((W - 90) / SLOT_W) + 1, 1);
     for (let row = 0; row < 20; row += 2) {        // Reihen im Abstand einer ganzen Kartenhöhe
       for (let col = 0; col < cols; col++) {
-        const x = col * GRID_W + GRID_PAD, y = row * GRID_H + GRID_PAD;
+        const x = col * SLOT_W + GRID_PAD, y = row * GRID_H + GRID_PAD;
         if (y > H - 120) break;
-        if (!taken.has(Math.round(x / GRID_W) + ':' + Math.round(y / GRID_H))) return { x: x / W, y: y / H };
+        if (pts.every(([bx, by]) => Math.abs(bx - x) >= CARD_W || Math.abs(by - y) >= CARD_H)) return { x: x / W, y: y / H };
       }
     }
-    return {};
+    // alles belegt: irgendwo, aber nie genau auf einer anderen Karte
+    const p = avoidStack('main', GRID_PAD, GRID_PAD, null, W, H);
+    return { x: p.x / W, y: p.y / H };
+  }
+
+  // Nie zwei Karten exakt übereinander (Nutzerwunsch): liegt an (x, y) schon eine eigene Karte, den nächsten
+  // freien Rasterpunkt in der Nähe suchen (halbe Kartenbreite/-höhe weiter). x/y und Ergebnis in Pixeln.
+  function avoidStack(area, x, y, skipIid, W, H) {
+    const pts = (st.view.zones[st.meId].battlefield || [])
+      .filter((b) => (b.area || 'main') === area && b.iid !== skipIid)
+      .map((b) => [b.x * W, area === 'land' ? 0 : b.y * H]);
+    const taken = (px, py) => pts.some(([bx, by]) => Math.abs(bx - px) < 6 && Math.abs(by - py) < 6);
+    if (!taken(x, y)) return { x, y };
+    const maxX = Math.max(W - 90, 0), maxY = area === 'land' ? 0 : Math.max(H - 120, 0);
+    const minX = area === 'land' ? LAND_X0 : GRID_PAD;
+    for (let r = 1; r < 40; r++) {
+      const cands = [];
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dy = (area === 'land' ? 0 : -r); dy <= (area === 'land' ? 0 : r); dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const px = x + dx * GRID_W, py = y + dy * GRID_H;
+          if (px < minX - 1 || px > maxX + 1 || py < (area === 'land' ? 0 : GRID_PAD) - 1 || py > maxY + 1) continue;
+          cands.push([Math.abs(dx) + Math.abs(dy) + (dx < 0 ? 0.1 : 0) + (dy !== 0 ? 0.05 : 0) + (dy < 0 ? 0.2 : 0), px, py]);   // lieber halb nach rechts, dann nach unten
+        }
+      }
+      cands.sort((a, b) => a[0] - b[0]);
+      const hit = cands.find(([, px, py]) => !taken(px, py));
+      if (hit) return { x: hit[1], y: hit[2] };
+    }
+    return { x, y };
   }
 
   // ---------------------------------------------------------------------------
@@ -844,6 +876,7 @@ OG.table = (function () {
           if (!e.altKey) x = Math.min(Math.max(Math.round((x - LAND_X0) / GRID_W), 0) * GRID_W + LAND_X0, Math.max(r.width - 90, LAND_X0));
           y = 0;
         } else if (!e.altKey) { x = snap(x, GRID_W, r.width - 90); y = snap(y, GRID_H, r.height - 120); }
+        ({ x, y } = avoidStack(area, x, y, d.iid, r.width, r.height));   // nie genau auf eine andere Karte
         const pos = { x: Math.max(x, 0) / r.width, y: Math.max(y, 0) / r.height, area };
         if (d.zone === 'battlefield') { act({ a: 'pos', iid: d.iid, ...pos }); return; }
         const c = findCard(d.iid);

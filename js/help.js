@@ -16,7 +16,7 @@ OG.help = (function () {
         <section>
           <h3>Karten</h3>
           ${rows([
-            ['<b>Ziehen</b> mit der Maus', 'Karte auf Spielfeld, Hand, Bibliothek, Friedhof, Exil oder Commander-Zone legen. Auf dem Spielfeld rastet sie ein; mit <kbd>Alt</kbd> frei ablegen.'],
+            ['<b>Ziehen</b> mit der Maus', 'Karte auf Spielfeld, Hand, Bibliothek, Friedhof, Exil oder Commander-Zone legen. Auf dem Spielfeld rastet sie in halben Kartenschritten ein (seitlich und in der Höhe halb überlappen möglich, nie genau übereinander); mit <kbd>Alt</kbd> frei ablegen.'],
             ['<b>Klick</b>', 'Spielfeldkarte tappen/enttappen · Bibliothek: 1 Karte ziehen (<b>lange drücken</b> = Anzahl wählen) · Friedhof/Exil: alle Karten ansehen (auch beim Gegner)'],
             ['<b>Doppelklick</b>', 'Handkarte oder Commander ausspielen (Länder kommen automatisch in die Länderreihe)'],
             ['<b>Rechtsklick</b>', 'Menü mit allem Weiteren: Zonen, Marken, Kopie als Spielstein, Morph, Karte umdrehen, allen zeigen …'],
