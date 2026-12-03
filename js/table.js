@@ -144,7 +144,7 @@ OG.table = (function () {
         <span class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
           <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
-          <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('skull')} ${z.graveyard.length}</button>
+          <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('tombstone')} ${z.graveyard.length}</button>
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
         </span>
         ${z.looking ? `<span class="opp-looking">${OG.icon(z.looking === 'search' ? 'search' : 'eye')} ${z.looking === 'search' ? 'durchsucht Bibliothek' : `schaut oberste ${z.peekN} an`}</span>` : ''}
@@ -243,7 +243,7 @@ OG.table = (function () {
               <div class="pile-card">${z.library ? back() : '<div class="card empty"></div>'}</div>
               <div class="pile-label">${OG.icon('layers')} <b>${z.library}</b></div>
             </div>
-            ${pile(meId, 'graveyard', z.graveyard, 'skull', true)}
+            ${pile(meId, 'graveyard', z.graveyard, 'tombstone', true)}
             ${pile(meId, 'exile', z.exile, 'ban', true)}
           </div>
         </div>
@@ -548,7 +548,7 @@ OG.table = (function () {
         { label: 'Ganze Hand allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', iids: (st.view.zones[st.meId].hand || []).map((c) => c.iid) }) }, '-');
     }
     if (zone !== 'hand') items.push({ label: 'Auf die Hand', icon: 'hand', run: moveTo('hand') });
-    if (zone !== 'graveyard') items.push({ label: 'In den Friedhof', icon: 'skull', run: moveTo('graveyard') });
+    if (zone !== 'graveyard') items.push({ label: 'In den Friedhof', icon: 'tombstone', run: moveTo('graveyard') });
     if (zone !== 'exile') items.push({ label: 'Ins Exil', icon: 'ban', run: moveTo('exile') });
     items.push({ label: 'Oben auf die Bibliothek', icon: 'arrow-up', run: moveTo('library', { pos: 'top' }) });
     items.push({ label: 'Unter die Bibliothek', icon: 'arrow-down', run: moveTo('library', { pos: 'bottom' }) });
