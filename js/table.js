@@ -211,6 +211,7 @@ OG.table = (function () {
     // Leben, Gift, Storm, Mana-Pool und Knöpfen, rechts daneben die Länderreihe und die Leiste mit Commander, Hand, Stapeln
     const lands = z.battlefield.filter((c) => c.area === 'land'), main = z.battlefield.filter((c) => c.area !== 'land');
     const pool = (view.mana || {})[meId] || {};
+    const handScroll = (root.querySelector('.hand') || {}).scrollLeft || 0;
     root.innerHTML = `${opps}
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
         <div class="me-strip" title="Deine Zähler: Klick +1, Rechtsklick −1">
@@ -247,6 +248,7 @@ OG.table = (function () {
           </div>
         </div>
       </div>`;
+    { const h = root.querySelector('.hand'); if (h) h.scrollLeft = handScroll; }   // Handposition nach dem Neuzeichnen behalten
     fitMini(root);
     renderPile();
     renderLib();
@@ -921,6 +923,20 @@ OG.table = (function () {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeMenu(); closeFace(); closeTokens();if (st.openPile) { st.openPile = null; renderPile(); } }
     });
+
+    // Mausrad über der eigenen Leiste (Hand): schiebt die Handkarten seitlich, die Seite selbst scrollt nie (Nutzerwunsch)
+    document.addEventListener('wheel', (e) => {
+      if (!document.body.classList.contains('in-game')) return;
+      const bar = e.target.closest('#table .me-bar');
+      if (bar) {
+        const hand = bar.querySelector('.hand');
+        if (hand && hand.scrollWidth > hand.clientWidth) hand.scrollLeft += (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX);
+        e.preventDefault();
+        return;
+      }
+      // sonst nur in Fenstern/Listen scrollen lassen, die selbst scrollen können
+      if (!e.target.closest('.pile-modal, .log-pop, .ctx-menu, .me-strip, .ui-modal')) e.preventDefault();
+    }, { passive: false });
   }
 
   // Große Vorschau beim Darüberfahren (für alle Karten mit Bild)

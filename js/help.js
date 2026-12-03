@@ -21,6 +21,7 @@ OG.help = (function () {
             ['<b>Doppelklick</b>', 'Handkarte oder Commander ausspielen (Länder kommen automatisch in die Länderreihe)'],
             ['<b>Rechtsklick</b>', 'Menü mit allem Weiteren: Zonen, Marken, Kopie als Spielstein, Morph, Karte umdrehen, allen zeigen …'],
             ['<b>Maus darüber</b>', 'Karte groß am Rand ansehen – auch die kleinen Karten der Gegner'],
+            ['<b>Mausrad</b> über deiner Hand', 'Hand seitlich verschieben, wenn nicht alle Karten Platz haben (die Seite selbst scrollt nie)'],
           ])}
         </section>
         <section>
