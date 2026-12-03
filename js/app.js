@@ -54,6 +54,7 @@ window.OG = window.OG || {};
       $('#lobby').hidden = inGame;
       $('#table').hidden = !inGame;
       $('#btn-end').hidden = !(inGame && isHost);
+      $('#copy-link').hidden = inGame || !inviteLink();   // im laufenden Spiel nicht nötig (Nutzerwunsch); Raum-Code bleibt sichtbar
       if (!inGame) { $('#preview').hidden = true; OG.table.reset(); }
       document.body.classList.toggle('in-game', inGame);   // Spieltisch nutzt die volle Fensterbreite
       renderPlayers(players, meId);
