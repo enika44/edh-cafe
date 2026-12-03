@@ -582,3 +582,14 @@ body.aiming #table [data-target-pid]:hover > .opp-info { outline: 2px solid var(
 .opp-name-row .opp-name { flex: 1; min-width: 0; }
 .opp-name-row .cmd-dmg { flex: none; font-size: 11px; padding: 0 4px; gap: 2px; }
 .opp-name-row .cmd-dmg .ic { width: 11px; height: 11px; }
+/* Commander-Schaden neben den Lebenspunkten (Nutzerwunsch: der Name kann lang sein) */
+.opp-life-row { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.opp-life-row .opp-life { margin-right: 2px; }
+.opp-life-row .cmd-dmg { flex: none; font-size: 11px; padding: 0 4px; gap: 2px; }
+.opp-life-row .cmd-dmg .ic { width: 11px; height: 11px; }
+/* kompakter, damit auch zwei Partner-Zähler neben das Leben passen */
+body.in-game .opp { grid-template-columns: 114px minmax(0, 1fr); }
+.opp-life-row { flex-wrap: nowrap; gap: 2px; }
+.opp-info .opp-life-row .opp-life { font-size: 18px; margin-right: 1px; }
+.opp-life-row .cmd-dmg { padding: 0 3px; gap: 1px; font-size: 10px; line-height: 16px; }
+.opp-life-row .cmd-dmg .ic { width: 10px; height: 10px; }

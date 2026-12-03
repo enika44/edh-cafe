@@ -150,8 +150,8 @@ OG.table = (function () {
     ].join('');
     return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
       <div class="opp-info">
-        <div class="opp-name-row"><span class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</span>${cmdDamageChips(pid, z)}</div>
-        <div class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</div>
+        <div class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</div>
+        <div class="opp-life-row"><span class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</span>${cmdDamageChips(pid, z)}</div>
         <div class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
           <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
