@@ -152,7 +152,7 @@ OG.table = (function () {
         ${statusChips(pid)}
         ${manaChips(pid)}
         ${cmdDamageChips(pid, z)}
-        ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('droplet')} ${p.poison}</span>` : ''}
+        ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : ''}
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
       </div>
       <div class="opp-body">
@@ -215,9 +215,9 @@ OG.table = (function () {
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
         <div class="me-strip" title="Deine Zähler: Klick +1, Rechtsklick −1">
           <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
-          ${cntChip('poison', 'droplet', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
-          ${cntChip('storm', 'zap', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
-          ${cntChip('energy', 'battery', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
+          ${cntChip('poison', 'skull', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
+          ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
+          ${cntChip('energy', 'zap', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
           ${cntChip('exp', 'star', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
           <div class="strip-sep"></div>
           ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
