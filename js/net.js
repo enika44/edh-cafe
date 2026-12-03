@@ -174,7 +174,7 @@ window.OG = window.OG || {};
         if (!msg || typeof msg !== 'object') return;
         if (msg.t === 'hello') {
           const cid = String(msg.clientId || '').slice(0, 20);
-          const pname = String(msg.name || 'Unbekannt').trim().slice(0, 24) || 'Unbekannt';
+          const pname = String(msg.name || 'Unbekannt').trim().slice(0, 12) || 'Unbekannt';
           // Rückkehrer? Erst über die Tab-Kennung (Neuladen), sonst über den Namen (neuer Tab nach Absturz/Fortsetzen)
           player = players.find((p) => p.cid === cid)
             || players.find((p) => !p.online && !p.host && p.name && p.name.toLowerCase() === pname.toLowerCase()) || null;

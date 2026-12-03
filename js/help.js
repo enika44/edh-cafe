@@ -43,7 +43,7 @@ OG.help = (function () {
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
             ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
             ['Spielsteine', 'Knopf mit dem Quadrat-Plus in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
-            ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],
+            ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative/von dir aus zielen). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],
           ])}
         </section>
         <section>
@@ -51,7 +51,7 @@ OG.help = (function () {
           ${rows([
             ['Von einer Karte', 'Rechtsklick auf deine Karte (Spielfeld oder Commander-Zone) → „Auf Ziel zeigen“, dann das Ziel anklicken'],
             ['Zauber aus der Hand', 'Rechtsklick auf die Handkarte → „Zauber auf Ziel richten“ – der Pfeil startet bei dir, der Kartenname steht daneben'],
-            ['Von dir selbst', 'Fadenkreuz-Knopf in der Leiste links'],
+            ['Von dir selbst', 'Knopf „…“ in der Leiste links → „Von mir aus zielen“ (z. B. für Embleme)'],
             ['Ziele', 'jede Karte auf einem Spielfeld oder ein Spieler (Kopf eines Gegners, deine Leiste). Esc bricht ab.'],
             ['Weg damit', 'Knopf „Pfeile weg“ oben oder automatisch beim Zugwechsel. Jeder Spieler hat seine Farbe.'],
           ])}

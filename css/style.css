@@ -593,3 +593,10 @@ body.in-game .opp { grid-template-columns: 114px minmax(0, 1fr); }
 .opp-info .opp-life-row .opp-life { font-size: 18px; margin-right: 1px; }
 .opp-life-row .cmd-dmg { padding: 0 3px; gap: 1px; font-size: 10px; line-height: 16px; }
 .opp-life-row .cmd-dmg .ic { width: 10px; height: 10px; }
+/* Zählerleiste: nie Rollbalken, Inhalt wird per fitStrip() verkleinert */
+.me-strip { overflow: hidden; }
+.strip-inner { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+/* Namen höchstens 12 Zeichen → Gegner-Info-Spalte schmaler */
+body.in-game .opp { grid-template-columns: 104px minmax(0, 1fr); }
+/* nur im Extremfall (z. B. 100 Leben + zwei zweistellige Partner-Zähler) in eine zweite Zeile umbrechen */
+.opp-life-row { flex-wrap: wrap; row-gap: 2px; }

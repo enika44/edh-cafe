@@ -92,6 +92,17 @@ OG.table = (function () {
     }).join('');
   }
 
+  // Linke Zählerleiste: Inhalt gleichmäßig verkleinern, bis er in die verfügbare Höhe passt – nie scrollen (Nutzerwunsch)
+  function fitStrip(root) {
+    const strip = root.querySelector('.me-strip'), inner = strip && strip.querySelector('.strip-inner');
+    if (!inner) return;
+    inner.style.zoom = 1;
+    const cs = getComputedStyle(strip);
+    const avail = strip.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const need = inner.scrollHeight;
+    inner.style.zoom = need > avail && avail > 0 ? Math.max(avail / need, 0.4).toFixed(3) : 1;
+  }
+
   // Gegnerfelder: Kartenkopf-Größe je Bereich so wählen, dass alle Karten ohne Überlappung passen
   // (oben mehrere Reihen, Länder eine Reihe). Unter MINI_MIN px wird nicht weiter verkleinert, dann überlappen sie.
   const MINI_MAX = 52, MINI_MIN = 30, MINI_GAP = 3, HEAD_RATIO = 380 / 488;   // Kartenkopf = obere 380 von 680 px der Karte
@@ -301,7 +312,7 @@ OG.table = (function () {
     const handScroll = (root.querySelector('.hand') || {}).scrollLeft || 0;
     root.innerHTML = `${opps}
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
-        <div class="me-strip" data-target-pid="${esc(meId)}" title="Deine Zähler: Klick +1, Rechtsklick −1">
+        <div class="me-strip" data-target-pid="${esc(meId)}" title="Deine Zähler: Klick +1, Rechtsklick −1"><div class="strip-inner">
           <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
           ${cntChip('poison', 'skull', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
@@ -312,9 +323,8 @@ OG.table = (function () {
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
           <div class="strip-sep"></div>
           <button class="strip-btn" data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')}</button>
-          <button class="strip-btn" data-ui="aim" title="Auf ein Ziel zeigen (Pfeil von dir aus) – dann Karte oder Spieler anklicken">${OG.icon('crosshair')}</button>
           <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('square-plus-corner')}</button>
-          <button class="strip-btn" data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
+          <button class="strip-btn" data-ui="more" title="Monarch, Initiative, von dir aus zielen">${OG.icon('ellipsis')}</button></div>
         </div>
         <div class="bf bf-own">
           <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
@@ -337,6 +347,7 @@ OG.table = (function () {
         </div>
       </div>`;
     { const h = root.querySelector('.hand'); if (h) h.scrollLeft = handScroll; }   // Handposition nach dem Neuzeichnen behalten
+    fitStrip(root);
     fitMini(root);
     renderPile();
     renderLib();
@@ -564,6 +575,8 @@ OG.table = (function () {
       v.initiative === st.meId
         ? { label: 'Initiative abgeben', icon: 'castle', run: () => act({ a: 'designate', what: 'initiative', take: false }) }
         : { label: 'Ich nehme die Initiative', icon: 'castle', run: () => act({ a: 'designate', what: 'initiative', take: true }) },
+      '-',
+      { label: 'Von mir aus zielen (Pfeil) …', icon: 'crosshair', run: () => startAim({}) },   // Effekte ohne Karte, z. B. Emblem
     ]);
   }
 
@@ -1068,7 +1081,10 @@ OG.table = (function () {
 
   // Große Vorschau beim Darüberfahren (für alle Karten mit Bild)
   function initPreview(box) {
-    window.addEventListener('resize', () => { const t = document.getElementById('table'); if (t && !t.hidden) fitMini(t); });
+    // Größe des Tischs beobachten (Fenster, Leisten, Zoom): Gegnerfelder und Zählerleiste neu einpassen
+    const refit = () => { const t = document.getElementById('table'); if (t && !t.hidden) { fitMini(t); fitStrip(t); } };
+    window.addEventListener('resize', refit);
+    if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('table'));
     document.addEventListener('mouseover', (e) => {
       if (document.body.classList.contains('dragging')) return;
       const el = e.target.closest('.card[data-img]');

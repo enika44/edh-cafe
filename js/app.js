@@ -28,7 +28,7 @@ window.OG = window.OG || {};
   }
 
   function readName() {
-    const name = $('#name').value.trim().slice(0, 24);
+    const name = $('#name').value.trim().slice(0, 12);   // höchstens 12 Zeichen (Nutzerwunsch, damit die Gegner-Spalte schmal bleibt)
     if (!name) { message('Bitte zuerst einen Namen eingeben.', 'error'); $('#name').focus(); return null; }
     store('og.name.v1', name);
     return name;
@@ -105,7 +105,7 @@ window.OG = window.OG || {};
   function resumeRoom() {
     const s = OG.loadSave();
     if (!s) { renderResume(); return; }
-    const name = $('#name').value.trim().slice(0, 24) || (s.players.find((p) => p.host) || {}).name || 'Gastgeber';
+    const name = $('#name').value.trim().slice(0, 12) || (s.players.find((p) => p.host) || {}).name || 'Gastgeber';
     store('og.name.v1', name);
     busy(true, 'Partie wird wiederhergestellt …');
     isHost = true;
