@@ -155,8 +155,7 @@ OG.table = (function () {
     const active = st.view.turn && st.view.turn.pid === pid;
     const chips = [
       z.looking ? `<span class="opp-looking" title="${z.looking === 'search' ? 'durchsucht gerade die Bibliothek' : `schaut gerade die obersten ${z.peekN} Karten an`}">${OG.icon(z.looking === 'search' ? 'search' : 'eye')}${z.looking === 'search' ? '' : ' ' + z.peekN}</span>` : '',
-      z.kept === false ? `<span class="opp-mull deciding" title="entscheidet noch über die Starthand">${OG.icon('hand')} Starthand?</span>` : '',
-      z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mull. ${z.mulligans}</span>` : '',
+      z.mulligans && z.kept !== false ? `<span class="opp-mull" title="Anzahl Mulligans">Mull. ${z.mulligans}</span>` : '',   // während der Entscheidung steht es im Spielfeld
       statusChips(pid), manaChips(pid),
       p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : '',
     ].join('');
@@ -173,7 +172,7 @@ OG.table = (function () {
         ${chips ? `<div class="opp-chips">${chips}</div>` : ''}
         <div class="opp-cmd">${z.command.map((c) => card(c, null, true)).join('')}</div>
       </div>
-      <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
+      <div class="bf bf-small">${battlefield(z.battlefield, false)}${z.kept === false ? `<div class="opp-deciding">${OG.icon('hand')} wählt Starthand …${z.mulligans ? ` <span>(Mulligan ${z.mulligans})</span>` : ''}</div>` : ''}</div>
     </div>`;
   }
   // ---------------------------------------------------------------------------

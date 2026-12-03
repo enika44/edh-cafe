@@ -614,3 +614,7 @@ body.in-game .opp { grid-template-columns: 104px minmax(0, 1fr); }
 #mull-modal .pile-cards .card { --cw: 130px; }
 /* Gegnerfeld eine Kartenreihe höher (Nutzerwunsch, +43 px; das eigene Spielfeld wird entsprechend niedriger) */
 body.in-game .opp { height: 215px; }
+/* Hinweis „wählt Starthand …“ mittig im (noch leeren) Gegner-Spielfeld, gut sichtbar (Nutzerwunsch) */
+.opp-deciding { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--warn); pointer-events: none; }
+.opp-deciding span { font-weight: 400; color: var(--muted); font-size: 13px; }
+.opp-deciding .ic { width: 18px; height: 18px; }
