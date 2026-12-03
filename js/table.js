@@ -223,7 +223,6 @@ OG.table = (function () {
           ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
           <div class="strip-sep"></div>
-          <button class="strip-btn" data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')}</button>
           <button class="strip-btn" data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')}</button>
           <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('square-plus-corner')}</button>
           <button class="strip-btn" data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
