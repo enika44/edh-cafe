@@ -124,5 +124,5 @@ Später (nicht Version 1): Chat und Spielprotokoll, Rückgängig, Zuschauer, Spi
 - Protokoll zeigt auch bei eigenen Zeilen den eigenen **Namen** statt „Du“ („Du spielt“ wäre falsches Deutsch).
 - 2026-12-03: Knopf **„Einladungslink kopieren“ nur im Vorraum** (Nutzerwunsch), im laufenden Spiel ausgeblendet; der Raum-Code bleibt in der Leiste sichtbar.
 - Mulligan online mit 2 frisch geladenen Fenstern nachgetestet (Starthand-Feld beim Mitspieler, Unterlegen-Fenster): funktioniert. Nutzer hatte beim eigenen Test kein Fenster beim zweiten Spieler – vermutlich lief dort noch die alte Version (Strg+F5).
-- **Ideen für später:** Tastenkürzel, Mehrfachauswahl, Kontrolle abgeben, Rückgängig, Chat.
+- **Ideen für später:** Tastenkürzel, Kontrolle abgeben, Rückgängig, Chat. (Mehrfachauswahl vom Nutzer am 2026-12-03 gestrichen.)
 - Hinweis aus dem Code-Wissen (nicht geprüft): PeerJS 1.5 bringt in seiner Grundeinstellung neben Google-STUN auch eigene kostenlose TURN-Weiterleitungen mit. Das könnte das Router-Risiko abmildern; wie zuverlässig die sind, ist unbekannt. Der Test zeigt es pro Spieler („über Umweg“).
