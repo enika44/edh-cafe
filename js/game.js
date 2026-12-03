@@ -42,6 +42,7 @@ OG.game = (function () {
       for (const c of p.deck.cards) for (let i = 0; i < c.qty; i++) lib.push(add(p.id, c, false));
       z.library = shuffle(lib);
       z.hand = z.library.splice(0, OPENING_HAND);
+      z.kept = false;      // Starthand noch nicht behalten (Mulligan-Abfrage)
       game.zones[p.id] = z;
       game.order.push(p.id);
     }
@@ -78,7 +79,7 @@ OG.game = (function () {
   //   { a: 'cmdDmg', cmd, d }               – erhaltenen Commander-Schaden +1/−1 (Leben passt net.js an)
   //   { a: 'peek', n } / { a: 'arrange', top, bottom, hand, grave } / { a: 'peekEnd' }  – oberste n ansehen und verteilen (Scry/Surveil)
   //   { a: 'search' } / { a: 'searchEnd', shuffle }   – Bibliothek durchsuchen (Karten danach per move herausnehmen)
-  //   { a: 'mulligan' }                     – Hand zurück, mischen, 7 neue
+  //   { a: 'mulligan' } / { a: 'keep', bottom } – London-Mulligan nur vor dem Behalten; beim Behalten (Mulligans − 1) Karten unter die Bibliothek
   //   { a: 'reveal', iids | top }           – Karten aus der Hand bzw. oberste Bibliothekskarte allen zeigen
   //   { a: 'endTurn' } / { a: 'storm', d }      – Zug beenden (wer dran ist oder Gastgeber), Storm-Zähler ±1 (setzt sich beim Zugwechsel zurück)
   //   { a: 'pcount', kind, d }              – eigene Zähler 'energy' | 'exp'
@@ -105,6 +106,9 @@ OG.game = (function () {
     const n = z.battlefield.filter((b) => (b.area || 'main') === area).length;
     return area === 'land' ? { x: Math.min(0.01 + n * 0.06, 0.95), y: 0 } : { x: 0.01 + (n % 10) * 0.095, y: 0.03 + (Math.floor(n / 10) % 3) * 0.32 };
   }
+
+  // Karten, die beim Behalten unter die Bibliothek müssen: London-Mulligan, erster Mulligan im Mehrspieler frei
+  const mulliganBottom = (z) => Math.max((z.mulligans || 0) - 1, 0);
 
   function apply(game, pid, act) {
     const z = game.zones[pid];
@@ -297,10 +301,23 @@ OG.game = (function () {
         if (act.shuffle) z.library = shuffle(z.library);
         changed = true;
         break;
-      case 'mulligan': { // Hand zurück, mischen, 7 neue Karten (London-Mulligan: danach selbst Karten unter die Bibliothek legen)
+      case 'mulligan': { // London-Mulligan (Nutzerwunsch Regeln): Hand zurück, mischen, 7 neue – nur solange die Starthand nicht behalten ist
+        if (z.kept !== false) return null;
         z.library = shuffle(z.library.concat(z.hand));
         z.hand = z.library.splice(0, OPENING_HAND);
         z.mulligans = (z.mulligans || 0) + 1;
+        changed = true;
+        break;
+      }
+      case 'keep': {     // Starthand behalten: so viele Karten unter die Bibliothek wie Mulligans, der erste ist frei (Mehrspieler-Commander)
+        if (z.kept !== false) return null;
+        const need = mulliganBottom(z);
+        const bottom = (Array.isArray(act.bottom) ? act.bottom : []).filter((iid, i, a) => z.hand.includes(iid) && a.indexOf(iid) === i);
+        if (bottom.length !== need) return null;
+        z.hand = z.hand.filter((iid) => !bottom.includes(iid));
+        z.library.push(...bottom);
+        z.kept = true;
+        z.keptBottom = need;
         changed = true;
         break;
       }
@@ -510,7 +527,8 @@ OG.game = (function () {
       case 'peekEnd': return 'legt die angesehenen Karten unverändert zurück';
       case 'search': return 'durchsucht die Bibliothek';
       case 'searchEnd': return act.shuffle ? 'beendet die Suche und mischt die Bibliothek' : 'beendet die Suche (ohne Mischen)';
-      case 'mulligan': return `nimmt einen Mulligan (${z.mulligans}.)`;
+      case 'mulligan': return `nimmt einen Mulligan (${z.mulligans}.${z.mulligans === 1 ? ', frei' : ''})`;
+      case 'keep': return `behält die Starthand (${z.mulligans ? plural(z.mulligans, 'Mulligan', 'Mulligans') : 'ohne Mulligan'}${z.keptBottom ? ', ' + plural(z.keptBottom, 'Karte', 'Karten') + ' unter die Bibliothek' : ''})`;
       case 'reveal': return `zeigt allen: ${(game.reveal.iids || []).map((iid) => (game.cards[iid] || {}).name).join(', ')}`;
       case 'endTurn': return `beendet den Zug – @${game.turn.pid}@ ist dran`;
       case 'manaClear': return 'leert den Mana-Pool';
@@ -548,6 +566,8 @@ OG.game = (function () {
         looking: z.search ? 'search' : z.peek ? 'peek' : null,
         peekN: z.peek || 0,
         mulligans: z.mulligans || 0,
+        kept: z.kept !== false,          // ältere Speicherstände ohne Feld gelten als behalten
+        mulliganBottom: mulliganBottom(z),
         libTop: pid === viewer && z.peek ? z.library.slice(0, z.peek).map((iid) => pub(game, iid)) : undefined,
         libAll: pid === viewer && z.search ? z.library.map((iid) => pub(game, iid)).sort((a, b) => a.name.localeCompare(b.name)) : undefined,
         hand: pid === viewer ? z.hand.map((iid) => pub(game, iid)) : z.hand.length,

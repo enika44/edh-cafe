@@ -29,7 +29,7 @@ OG.help = (function () {
           ${rows([
             ['Oberste Karten ansehen', 'Scry/Surveil: für jede Karte Oben, Unten, Hand oder Friedhof wählen'],
             ['Durchsuchen', 'Tutor mit Namensfilter, danach wird gemischt'],
-            ['Mulligan', '7 neue Karten; danach selbst Karten unter die Bibliothek legen'],
+            ['Mulligan', 'Zu Beginn erscheint „Deine Starthand“: Behalten oder Mulligan (7 neue Karten). Der erste Mulligan ist frei; beim Behalten wählst du so viele Karten zum Unterlegen, wie du Mulligans genommen hast, minus eins. Nach dem Behalten gibt es keinen Mulligan mehr.'],
             ['Manifest / Cloak', 'Oberste Karte verdeckt als 2/2 aufs Feld'],
             ['Oberste Karte allen zeigen', 'alle sehen sie in einem Fenster'],
           ])}

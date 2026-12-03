@@ -155,6 +155,7 @@ OG.table = (function () {
     const active = st.view.turn && st.view.turn.pid === pid;
     const chips = [
       z.looking ? `<span class="opp-looking" title="${z.looking === 'search' ? 'durchsucht gerade die Bibliothek' : `schaut gerade die obersten ${z.peekN} Karten an`}">${OG.icon(z.looking === 'search' ? 'search' : 'eye')}${z.looking === 'search' ? '' : ' ' + z.peekN}</span>` : '',
+      z.kept === false ? `<span class="opp-mull deciding" title="entscheidet noch über die Starthand">${OG.icon('hand')} Starthand?</span>` : '',
       z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mull. ${z.mulligans}</span>` : '',
       statusChips(pid), manaChips(pid),
       p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : '',
@@ -175,6 +176,63 @@ OG.table = (function () {
       <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
     </div>`;
   }
+  // ---------------------------------------------------------------------------
+  // Starthand / Mulligan (Nutzerwunsch Regeln): London-Mulligan, erster im Mehrspieler frei, nur bis „Behalten“
+  // ---------------------------------------------------------------------------
+  function mulliganPanel(z) {
+    if (z.kept !== false) return '';
+    const n = z.mulligans || 0, need = z.mulliganBottom || 0;
+    const info = n === 0 ? 'Noch kein Mulligan. Der erste ist frei.'
+      : `${n} Mulligan${n > 1 ? 's' : ''} genommen${n === 1 ? ' (frei)' : ''}. ` + (need ? `Beim Behalten legst du ${need} Karte${need > 1 ? 'n' : ''} unter die Bibliothek.` : 'Beim Behalten musst du nichts unterlegen.');
+    const nextNeed = n;   // nach einem weiteren Mulligan wären es (n+1) − 1 = n Karten
+    return `<div class="mull-panel">
+      <div class="mull-title">${OG.icon('hand')} Deine Starthand</div>
+      <div class="muted small">${info}</div>
+      <div class="mull-actions">
+        <button class="primary" data-mull="keep">${OG.icon('circle-check-big')} Behalten</button>
+        <button data-mull="again" title="Hand zurückmischen und 7 neue Karten ziehen${nextNeed ? ` – danach ${nextNeed} Karte${nextNeed > 1 ? 'n' : ''} unterlegen` : ' (frei)'}">${OG.icon('refresh')} Mulligan${n === 0 ? ' (frei)' : ''}</button>
+      </div>
+    </div>`;
+  }
+
+  // Karten zum Unterlegen auswählen (Reihenfolge = Reihenfolge unter der Bibliothek)
+  function chooseBottom(z, need) {
+    let picked = [];
+    const m = modal('mull-modal');
+    const draw = () => {
+      m.innerHTML = `<div class="pile-dialog lib-dialog">
+        <div class="pile-dialog-head"><h2>${OG.icon('hand')} ${need} Karte${need > 1 ? 'n' : ''} unter die Bibliothek legen</h2></div>
+        <div class="muted small">Karten anklicken (nochmal klicken = abwählen). Die zuerst gewählte kommt zuunterst. Nur du siehst diese Karten.</div>
+        <div class="pile-cards">${z.hand.map((c) => `<div class="pick-wrap${picked.includes(c.iid) ? ' picked' : ''}" data-pick="${esc(c.iid)}">${card(c)}${picked.includes(c.iid) ? `<span class="pick-n">${picked.indexOf(c.iid) + 1}</span>` : ''}</div>`).join('')}</div>
+        <div class="lib-foot"><button data-pick-cancel>Zurück</button><button class="primary" data-pick-ok ${picked.length === need ? '' : 'disabled'}>Unter die Bibliothek (${picked.length}/${need})</button></div>
+      </div>`;
+    };
+    draw();
+    m.onclick = (e) => {
+      const p = e.target.closest('[data-pick]');
+      if (p) {
+        const iid = p.dataset.pick;
+        picked = picked.includes(iid) ? picked.filter((x) => x !== iid) : (picked.length < need ? [...picked, iid] : picked);
+        draw();
+        return;
+      }
+      if (e.target.closest('[data-pick-cancel]')) { m.remove(); return; }
+      if (e.target.closest('[data-pick-ok]') && picked.length === need) { st.act({ a: 'keep', bottom: picked }); m.remove(); }
+    };
+  }
+
+  function initMulligan() {
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#table [data-mull]');
+      if (!b) return;
+      const z = st.view && st.view.zones[st.meId];
+      if (!z || z.kept !== false) return;
+      if (b.dataset.mull === 'again') { st.act({ a: 'mulligan' }); return; }
+      const need = z.mulliganBottom || 0;
+      if (!need) st.act({ a: 'keep', bottom: [] }); else chooseBottom(z, need);
+    });
+  }
+
   // kleines Zählerfeld in der linken Spalte: Klick +1, Rechtsklick −1 (Nutzerwunsch, spart Knöpfe)
   function cntChip(kind, icon, label, n, title) {
     return `<button class="cnt-chip${n ? ' some' : ''}" data-cnt="${kind}" title="${title} – Klick +1, Rechtsklick −1">${OG.icon(icon)}<span>${label}</span><b>${n}</b></button>`;
@@ -327,7 +385,7 @@ OG.table = (function () {
           <button class="strip-btn" data-ui="more" title="Monarch, Initiative, von dir aus zielen">${OG.icon('ellipsis')}</button></div>
         </div>
         <div class="bf bf-own">
-          <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
+          <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length || z.kept === false ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}${mulliganPanel(z)}</div>
           <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-label">${OG.icon('mountain')} Länder</span>${slots(lands, true, 'land')}</div>
         </div>
         <div class="me-bar">
@@ -513,8 +571,8 @@ OG.table = (function () {
 
   // Spielprotokoll: neueste Zeile in der Zugleiste, Klick öffnet die letzten 50 (neueste oben)
   function logLine(e) {
-    const who = e.pid === st.meId ? 'Du' : esc(nameOf(e.pid));
-    const text = esc(e.text).replace(/@([a-z0-9]+)@/g, (m, id) => (id === st.meId ? 'du' : esc(nameOf(id))));
+    const who = esc(nameOf(e.pid));   // auch bei eigenen Zeilen der Name ("Du spielt" wäre falsches Deutsch)
+    const text = esc(e.text).replace(/@([a-z0-9]+)@/g, (m, id) => esc(nameOf(id)));
     return `<b>${who}</b> ${text}`;
   }
   function logTicker() {
@@ -685,9 +743,8 @@ OG.table = (function () {
       } },
       { label: 'Bibliothek durchsuchen …', icon: 'search', run: () => { st.libFilter = ''; act({ a: 'search' }); } },
       { label: 'Oberste Karte allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', top: true }) },
-      { label: 'Mulligan (Hand neu ziehen) …', icon: 'refresh', run: async () => {
-        if (await OG.ui.confirm({ title: 'Mulligan?', text: 'Deine Hand wird in die Bibliothek gemischt und du ziehst 7 neue Karten.\nDanach legst du selbst die passende Anzahl Karten unter die Bibliothek – im Commander ist der erste Mulligan meist frei.', ok: 'Mulligan' })) act({ a: 'mulligan' });
-      } },
+      // Mulligan nur, solange die Starthand nicht behalten ist (sonst kein Menüpunkt)
+      ...(((st.view.zones[st.meId] || {}).kept === false) ? [{ label: 'Mulligan (neue Starthand)', icon: 'refresh', run: () => act({ a: 'mulligan' }) }] : []),
       '-',
       { label: 'Oberste Karte manifestieren (verdeckt 2/2)', icon: 'eye-off', run: () => act({ a: 'manifest', kind: 'manifest', ...freeMainSpot() }) },
       { label: 'Oberste Karte cloaken (verdeckt 2/2, Ward 2)', icon: 'venetian-mask', run: () => act({ a: 'manifest', kind: 'cloak', ...freeMainSpot() }) },
@@ -890,6 +947,7 @@ OG.table = (function () {
     initLib();
     initTurnBar();
     initAim();
+    initMulligan();
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
     // Zählerfelder der linken Spalte
     function countBy(kind, d) {
@@ -1100,7 +1158,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; stopAim(); { const s = document.getElementById('arrow-layer'); if (s) s.remove(); } st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
+  function reset() { st.openPile = null; stopAim(); { const s = document.getElementById('arrow-layer'); if (s) s.remove(); } st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); dropModal('mull-modal'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();
