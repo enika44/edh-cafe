@@ -537,3 +537,7 @@ body.in-game .me-area { grid-template-columns: 58px 1fr; grid-template-rows: 1fr
 .mana-pip { background: none; padding: 0; gap: 1px; color: var(--text); min-width: 0; height: auto; }
 .mana-pip .mana-sym { width: 15px; height: 15px; }
 .mana-pip b { font-size: 12px; }
+/* Mana-Symbole ohne Umrandung (Nutzerwunsch): leer = blass, im Pool = kräftig mit Zahl */
+.me-strip .mana, .me-strip .mana:hover, .me-strip .mana.some, .me-strip .mana:focus { border-color: transparent; box-shadow: none; outline: none; }
+.me-strip .mana:hover { opacity: .8; }
+.me-strip .mana.some { opacity: 1; }
