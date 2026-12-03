@@ -444,3 +444,66 @@ body.in-game .me-buttons { grid-template-columns: 1fr 1fr auto; }
 .help-table td:first-child { width: 32%; white-space: nowrap; }
 kbd { background: var(--row-hover); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
 #help-modal { z-index: 90; }
+
+/* Eigene Eingabe-/Bestätigungsfenster (OG.ui) */
+.ui-modal { z-index: 250; }
+.ui-dialog { width: min(440px, 92vw); gap: 12px; }
+.ui-dialog h2 { margin: 0; }
+.ui-dialog input { width: 100%; }
+.ui-text { line-height: 1.5; }
+button.danger { background: #a3261f; border-color: #ff8a80; color: #fff; }
+
+/* Spielprotokoll: neueste Zeile in der Zugleiste, Verlauf als Klappfenster */
+.tb-log { flex: 1; min-width: 0; justify-content: flex-start; background: none; border-color: transparent; color: var(--muted); }
+.tb-log span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-log b { color: var(--text); }
+.tb-log:hover { border-color: var(--line); }
+.log-pop { position: fixed; top: 46px; right: 16px; width: min(460px, 90vw); max-height: 60vh; z-index: 110; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .6); display: flex; flex-direction: column; }
+.log-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.log-head button { background: none; border: none; padding: 2px; }
+.log-list { margin: 0; padding: 6px 12px 10px 30px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.log-list li { color: var(--muted); }
+.log-list li b { color: var(--text); }
+
+/* ---------- Eigener Bereich neu (Nutzerwunsch): Spielfeld oben, links Spalte mit Leben/Gift/Storm/Mana, rechts Länder + Leiste ---------- */
+body.in-game .me-area { display: grid; grid-template-columns: 214px 1fr; grid-template-rows: 1fr 132px auto; gap: 6px 8px; flex: 1; min-height: 0; }
+.me-area > .bf-zone { background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.me-area > .bf-main { grid-column: 1 / 3; grid-row: 1; min-height: 0; }
+.me-area > .bf-lands { grid-column: 2; grid-row: 2; height: auto; border-top: 1px solid var(--line); }
+.me-area > .me-bar { grid-column: 2; grid-row: 3; min-height: 112px; }
+.me-col { grid-column: 1; grid-row: 2 / 4; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 7px; justify-content: space-between; }
+.me-area.active > .me-col, .me-area.active > .me-bar { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.me-col .me-life { justify-content: space-between; }
+.me-col .me-life button { width: 44px; font-size: 16px; padding: 2px 0; }
+.me-col .me-life .life-num { font-size: 26px; }
+.me-col .me-row2 { justify-content: space-between; }
+.me-poison { flex: none; }
+.me-storm { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
+.me-storm b { min-width: 14px; text-align: center; color: var(--text); font-size: 14px; }
+.me-storm.some b { color: var(--warn); }
+.me-storm button { padding: 1px 0; width: 22px; justify-content: center; font-size: 12px; }
+.mana-row { display: flex; gap: 3px; align-items: center; }
+.mana { flex: 1; padding: 0; height: 26px; border-radius: 999px; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #1b1820; border: 1px solid rgba(0, 0, 0, .35); opacity: .55; }
+.mana.some { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.mana b { font-size: 12px; }
+.m-W { background: #f3efcf; } .m-U { background: #a9d1f2; } .m-B { background: #b3aaa3; } .m-R { background: #f0a082; } .m-G { background: #9fd3a8; } .m-C { background: #d6cfcb; }
+.mana-clear { padding: 0 4px; height: 26px; background: none; border-color: transparent; color: var(--muted); }
+.me-col .me-buttons { display: grid; grid-template-columns: 1fr 1fr auto; gap: 5px; }
+.me-col .me-buttons button { font-size: 12px; padding: 3px 4px; justify-content: center; }
+.me-col .tok-btn { justify-content: center; }
+.opp-mana { display: inline-flex; gap: 2px; }
+.mana-pip { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #1b1820; padding: 0 3px; }
+.life-setting { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.life-setting label { display: inline-flex; align-items: center; gap: 6px; }
+.life-setting .ic { color: var(--error); }
+
+/* Linke Spalte kompakt: alle Zähler mit Klick +1 / Rechtsklick −1 (Nutzerwunsch) */
+.life-big { justify-content: center; gap: 8px; padding: 2px 0; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--bg); user-select: none; }
+.life-big .ic { color: var(--error); width: 24px; height: 24px; }
+.cnt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.cnt-chip { justify-content: flex-start; gap: 4px; padding: 2px 6px; font-size: 12px; color: var(--muted); user-select: none; }
+.cnt-chip .ic { width: 13px; height: 13px; }
+.cnt-chip b { margin-left: auto; color: var(--text); font-size: 13px; }
+.cnt-chip.some { color: var(--text); border-color: var(--accent); }
+.cnt-chip[data-cnt="poison"].some b { color: var(--ok); }
+.cnt-chip[data-cnt="storm"].some b { color: var(--warn); }

@@ -36,18 +36,20 @@ OG.help = (function () {
         <section>
           <h3>Zähler</h3>
           ${rows([
-            ['Leben, Gift', 'Untere Leiste links: −5 − + +5 bzw. − + beim Tropfen'],
+            ['Leben', 'Spalte unten links: <b>Klick +1, Rechtsklick −1</b>, gedrückt halten zählt in 5er-Schritten (links hoch, rechts runter)'],
+            ['Gift, Storm, Energie, Erfahrung', 'Kleine Felder darunter: Klick +1, Rechtsklick −1. Storm gilt für alle und springt beim Zugwechsel auf 0.'],
+            ['Mana-Pool', 'Spalte unten links: W U B R G C – Klick +1, Rechtsklick −1, × leert. Leert sich beim Zugwechsel; die anderen sehen deinen Pool.'],
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
             ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
-            ['Spielsteine', 'Knopf „Token“: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
-            ['Energie, Erfahrung, Monarch, Initiative', 'Knopf „…“ neben „Enttappen“'],
+            ['Spielsteine', 'Knopf „Spielstein erzeugen“ (Spalte unten links): suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
+            ['Monarch, Initiative', 'Knopf „…“ neben „Enttappen“'],
           ])}
         </section>
         <section>
-          <h3>Zug, Storm, Würfel (oben in der Leiste)</h3>
+          <h3>Zug, Würfel, Protokoll (oben in der Leiste)</h3>
           ${rows([
-            ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm springt auf 0.'],
-            ['Storm', 'Zauber in diesem Zug von Hand mitzählen (− / +)'],
+            ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm und Mana-Pools werden geleert.'],
+            ['Protokoll', 'Die neueste Aktion steht oben; Klick zeigt die letzten 50 (verdeckte Karten werden nie genannt)'],
             ['Würfeln', 'W6, W20, Münze oder zufälliger Startspieler – alle sehen das Ergebnis'],
           ])}
         </section>

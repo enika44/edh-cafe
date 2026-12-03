@@ -82,6 +82,7 @@ OG.game = (function () {
   //   { a: 'reveal', iids | top }           – Karten aus der Hand bzw. oberste Bibliothekskarte allen zeigen
   //   { a: 'endTurn' } / { a: 'storm', d }      – Zug beenden (wer dran ist oder Gastgeber), Storm-Zähler ±1 (setzt sich beim Zugwechsel zurück)
   //   { a: 'pcount', kind, d }              – eigene Zähler 'energy' | 'exp'
+  //   { a: 'mana', color, d } / { a: 'manaClear' } – eigener Mana-Pool (W U B R G C), leert sich beim Zugwechsel
   //   { a: 'designate', what, take }        – Monarch/Initiative nehmen (take) oder abgeben
   //   { a: 'roll', kind }                   – 'd6' | 'd20' | 'coin' | 'first' (zufälliger Startspieler)
   // Rückgabe: Text für das Spielprotokoll (später) oder null, wenn nichts passiert ist.
@@ -110,6 +111,15 @@ OG.game = (function () {
     const own = (iid) => typeof iid === 'string' && game.cards[iid] && game.cards[iid].owner === pid;
     game.casts = game.casts || {};
     let changed = false;
+    // Vorher-Zustand für das Spielprotokoll (wo lag die Karte, war sie verdeckt?)
+    const pre = {};
+    if (typeof act.iid === 'string' && game.cards[act.iid]) {
+      pre.name = game.cards[act.iid].name;
+      pre.from = locate(z, act.iid);
+      const b = z.battlefield.find((x) => x.iid === act.iid);
+      pre.faceDown = !!(b && b.faceDown);
+      pre.tapped = !!(b && b.tapped);
+    }
 
     switch (act.a) {
       case 'draw': {
@@ -307,6 +317,7 @@ OG.game = (function () {
         const i = game.order.indexOf(game.turn.pid);
         game.turn = { pid: game.order[(i + 1) % game.order.length], n: game.turn.n + 1 };
         game.storm = 0;   // Storm zählt Zauber pro Zug
+        game.mana = {};   // Mana-Pools leeren sich spätestens beim Zugwechsel
         changed = true;
         break;
       }
@@ -316,6 +327,22 @@ OG.game = (function () {
         game.storm = next; changed = true;
         break;
       }
+      case 'mana': {     // eigener Mana-Pool (z. B. aus Rituals): { color: W|U|B|R|G|C, d }
+        const col = ['W', 'U', 'B', 'R', 'G', 'C'].includes(act.color) ? act.color : null;
+        if (!col) return null;
+        game.mana = game.mana || {};
+        const pool = game.mana[pid] = game.mana[pid] || {};
+        const next = Math.min(Math.max((pool[col] || 0) + (act.d > 0 ? 1 : -1), 0), 99);
+        if (next === (pool[col] || 0)) return null;
+        if (next) pool[col] = next; else delete pool[col];
+        changed = true;
+        break;
+      }
+      case 'manaClear':
+        if (!game.mana || !game.mana[pid] || !Object.keys(game.mana[pid]).length) return null;
+        delete game.mana[pid];
+        changed = true;
+        break;
       case 'pcount': {   // eigene Spielerzähler: Energie, Erfahrung
         const kind = act.kind === 'exp' ? 'exp' : act.kind === 'energy' ? 'energy' : null;
         if (!kind) return null;
@@ -355,8 +382,121 @@ OG.game = (function () {
       default:
         return null;
     }
-    if (changed) game.v++;
+    if (changed) {
+      game.v++;
+      const text = describe(game, pid, act, pre);
+      if (text) addLog(game, pid, text);
+    }
     return changed;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Spielprotokoll: kurze Zeilen „<Name> spielt Sol Ring“. Der Name des Spielers wird erst im Browser eingesetzt
+  // (Feld pid); andere Spieler in einem Text stehen als @pid@. Verdecktes (Hand, Bibliothek, Morph) wird nie genannt.
+  // ---------------------------------------------------------------------------
+  const LOG_MAX = 80;
+  function addLog(game, pid, text, key) {
+    game.log = game.log || [];
+    game.logN = game.logN || 0;
+    const last = game.log[game.log.length - 1];
+    // schnelle Wiederholungen zusammenfassen (z. B. Leben −1, −1, −1 → „Leben 40 → 37“)
+    if (key && last && last.key === key && last.pid === pid && Date.now() - last.at < 5000) {
+      last.text = text(last.from); last.at = Date.now(); last.id = ++game.logN;
+      return;
+    }
+    const entry = { id: ++game.logN, pid, at: Date.now() };
+    if (key) { entry.key = key; entry.from = text.from; entry.text = text(text.from); } else entry.text = text;
+    game.log.push(entry);
+    if (game.log.length > LOG_MAX) game.log.splice(0, game.log.length - LOG_MAX);
+  }
+  // für Lebens-/Giftänderungen aus net.js: von → nach, schnelle Klicks werden zusammengefasst
+  function logCounter(game, pid, key, label, from, to) {
+    const fn = (start) => `${label} ${start} → ${to}`;
+    fn.from = from;
+    addLog(game, pid, fn, key);
+  }
+
+  const ZONE_TXT = { graveyard: 'in den Friedhof', exile: 'ins Exil', hand: 'auf die Hand', command: 'in die Commander-Zone', battlefield: 'aufs Spielfeld' };
+  const FROM_TXT = { graveyard: 'aus dem Friedhof', exile: 'aus dem Exil', library: 'aus der Bibliothek', command: 'aus der Commander-Zone', battlefield: 'vom Spielfeld', hand: 'aus der Hand' };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  function describe(game, pid, act, pre) {
+    const z = game.zones[pid];
+    const name = pre.name || 'eine Karte';
+    const from = pre.from ? pre.from.zone : null;
+    // war die Karte vorher für alle sichtbar? (Hand und Bibliothek sind verdeckt, verdeckte Spielfeldkarten auch)
+    const wasPublic = from && from !== 'hand' && from !== 'library' && !pre.faceDown;
+    switch (act.a) {
+      case 'draw': return `zieht ${plural(Math.min(Math.max(Math.trunc(Number(act.n)) || 1, 1), 20), 'Karte', 'Karten')}`;
+      case 'move': {
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        if (!game.cards[act.iid]) return `entfernt Spielstein ${name}`;
+        if (act.to === 'battlefield') {
+          if (b && b.faceDown) return `spielt eine Karte verdeckt (${b.fd === 'disguise' ? 'Disguise' : 'Morph'})`;
+          if (from === 'battlefield') return null;
+          if (from === 'hand') return `spielt ${name}`;
+          if (from === 'command') return `wirkt den Commander ${name}`;
+          return `bringt ${name} ${FROM_TXT[from] || ''} aufs Spielfeld`;
+        }
+        if (act.to === 'library') {
+          const where = act.pos === 'bottom' ? 'unter die Bibliothek' : 'oben auf die Bibliothek';
+          return wasPublic ? `legt ${name} ${where}` : `legt eine Karte ${FROM_TXT[from] || ''} ${where}`;
+        }
+        if (act.to === 'hand') return wasPublic ? `nimmt ${name} ${FROM_TXT[from]} auf die Hand` : `nimmt eine Karte ${FROM_TXT[from] || ''} auf die Hand`;
+        if (act.to === 'graveyard' && from === 'hand') return `wirft ${name} ab`;
+        return `legt ${name} ${FROM_TXT[from] || ''} ${ZONE_TXT[act.to] || ''}`.replace(/\s+/g, ' ');
+      }
+      case 'untapAll': return 'enttappt alle Karten';
+      case 'shuffle': return 'mischt die Bibliothek';
+      case 'flip': return `dreht ${name} um`;
+      case 'face': {
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        return b && b.faceDown ? `verdeckt ${name} wieder` : `deckt ${name} auf`;
+      }
+      case 'manifest': return act.kind === 'cloak' ? 'cloakt die oberste Karte der Bibliothek (2/2, Ward 2)' : 'manifestiert die oberste Karte der Bibliothek (2/2)';
+      case 'token': {
+        const n = Math.min(Math.max(Math.trunc(Number(act.n)) || 1, 1), 20);
+        return `erzeugt ${n > 1 ? n + '× ' : ''}Spielstein ${String((act.card || {}).name || '').slice(0, 60)}`;
+      }
+      case 'copy': return `erzeugt eine Kopie von ${name}`;
+      case 'counter': {
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        const k = String(act.kind || '').slice(0, 20);
+        const n = (b && b.counters && b.counters[k]) || 0;
+        return `${k}-Marke ${act.d > 0 ? 'auf' : 'weg von'} ${name} (jetzt ${n})`;
+      }
+      case 'cmdDmg': {
+        const c = game.cards[act.cmd];
+        return `Commander-Schaden von ${c ? c.name : '?'}: jetzt ${(game.dmg[pid] || {})[act.cmd] || 0}`;
+      }
+      case 'peek': return `schaut die obersten ${plural(z.peek, 'Karte', 'Karten')} der Bibliothek an`;
+      case 'arrange': {
+        const parts = [];
+        const cnt = (k) => (Array.isArray(act[k]) ? act[k].length : 0);
+        if (cnt('top')) parts.push(`${cnt('top')} oben`);
+        if (cnt('bottom')) parts.push(`${cnt('bottom')} unten`);
+        if (cnt('hand')) parts.push(`${cnt('hand')} auf die Hand`);
+        const grave = (Array.isArray(act.grave) ? act.grave : []).map((iid) => (game.cards[iid] || {}).name).filter(Boolean);
+        if (grave.length) parts.push(`in den Friedhof: ${grave.join(', ')}`);
+        return `verteilt die angesehenen Karten (${parts.join(', ') || 'alle oben'})`;
+      }
+      case 'peekEnd': return 'legt die angesehenen Karten unverändert zurück';
+      case 'search': return 'durchsucht die Bibliothek';
+      case 'searchEnd': return act.shuffle ? 'beendet die Suche und mischt die Bibliothek' : 'beendet die Suche (ohne Mischen)';
+      case 'mulligan': return `nimmt einen Mulligan (${z.mulligans}.)`;
+      case 'reveal': return `zeigt allen: ${(game.reveal.iids || []).map((iid) => (game.cards[iid] || {}).name).join(', ')}`;
+      case 'endTurn': return `beendet den Zug – @${game.turn.pid}@ ist dran`;
+      case 'manaClear': return 'leert den Mana-Pool';
+      case 'pcount': return `${act.kind === 'exp' ? 'Erfahrung' : 'Energie'}: jetzt ${(game.pc[pid] || {})[act.kind] || 0}`;
+      case 'designate': return act.what === 'monarch' ? (act.take ? 'wird Monarch' : 'gibt den Monarch ab') : (act.take ? 'nimmt die Initiative' : 'gibt die Initiative ab');
+      case 'roll': {
+        const r = game.roll;
+        if (r.kind === 'first') return `lost den Startspieler aus: @${r.result}@ beginnt`;
+        return `${{ d6: 'würfelt W6', d20: 'würfelt W20', coin: 'wirft eine Münze' }[r.kind]}: ${r.result}`;
+      }
+      case 'tax': return `korrigiert die Commander-Steuer von ${name}`;
+      default: return null;   // tap, pos, storm: zu kleinteilig fürs Protokoll
+    }
   }
 
   // Was ein bestimmter Spieler sehen darf (viewer = Spieler-ID; Zuschauer bekommen nur Offenes)
@@ -387,8 +527,10 @@ OG.game = (function () {
     // zuletzt allen gezeigte Karten (jeder Browser blendet sie einmal ein)
     const reveal = game.reveal ? { id: game.reveal.id, by: game.reveal.pid, top: game.reveal.top, cards: game.reveal.iids.filter((iid) => game.cards[iid]).map((iid) => pub(game, iid)) } : null;
     return { v: game.v, order: game.order, zones, dmg: game.dmg || {}, reveal,
+      log: (game.log || []).slice(-50).map((e) => ({ id: e.id, pid: e.pid, text: e.text })),
+      mana: game.mana || {},
       turn: game.turn || null, storm: game.storm || 0, pc: game.pc || {}, monarch: game.monarch || null, initiative: game.initiative || null, roll: game.roll || null };
   }
 
-  return { create, viewFor, apply, ZONES };
+  return { create, viewFor, apply, logCounter, ZONES };
 })();

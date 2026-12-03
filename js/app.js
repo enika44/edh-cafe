@@ -48,8 +48,8 @@ window.OG = window.OG || {};
       renderDeck();
       if (myDeck && myDeck.commanders.length) session.setDeck(OG.deck.forNetwork(myDeck));   // z. B. nach erneutem Beitreten
     },
-    onState(players, meId, game) {
-      last = { players, meId, game };
+    onState(players, meId, game, settings) {
+      last = { players, meId, game, settings };
       const inGame = !!game;
       $('#lobby').hidden = inGame;
       $('#table').hidden = !inGame;
@@ -58,6 +58,7 @@ window.OG = window.OG || {};
       document.body.classList.toggle('in-game', inGame);   // Spieltisch nutzt die volle Fensterbreite
       renderPlayers(players, meId);
       renderStart(players);
+      renderLifeSetting(settings);
       if (inGame) OG.table.render($('#table'), game, players, meId);
     },
     onNet(net) {
@@ -121,8 +122,12 @@ window.OG = window.OG || {};
     session = OG.join(code, name, callbacks);
   }
 
-  function leaveRoom() {
-    if (isHost && !confirm('Wenn du als Gastgeber gehst, ist der Raum für alle zu.' + (last.game ? '\nDie Partie bleibt gespeichert und kann auf der Startseite mit „Fortsetzen“ weitergehen.' : '') + '\nWirklich verlassen?')) return;
+  async function leaveRoom() {
+    if (isHost && !(await OG.ui.confirm({
+      title: 'Raum verlassen?',
+      text: 'Wenn du als Gastgeber gehst, ist der Raum für alle zu.' + (last.game ? '\nDie Partie bleibt gespeichert und kann auf der Startseite mit „Fortsetzen“ weitergehen.' : ''),
+      ok: 'Verlassen',
+    }))) return;
     if (session) session.leave();
     session = null;
     show('start');
@@ -152,6 +157,17 @@ window.OG = window.OG || {};
   };
 
   // „Spiel starten“ – nur der Gastgeber; es spielen alle verbundenen Spieler mit Deck mit
+  // Startleben: einmal für alle, nur der Gastgeber stellt es ein (Nutzerwunsch)
+  const LIFE_CHOICES = [40, 30, 25, 20];
+  function renderLifeSetting(settings) {
+    const n = (settings && settings.startLife) || 40;
+    const box = $('#life-setting');
+    if (!isHost) { box.innerHTML = `${OG.icon('heart')} Startleben für alle: <b>${n}</b>`; return; }
+    const opts = LIFE_CHOICES.includes(n) ? LIFE_CHOICES : [...LIFE_CHOICES, n];
+    box.innerHTML = `<label>${OG.icon('heart')} Startleben für alle
+      <select id="life-select">${opts.map((v) => `<option value="${v}"${v === n ? ' selected' : ''}>${v}</option>`).join('')}<option value="custom">eigener Wert …</option></select></label>`;
+  }
+
   function renderStart(players) {
     const online = players.filter((p) => p.online);
     const ready = online.filter((p) => p.deck && p.deck.commanders.length);
@@ -175,13 +191,6 @@ window.OG = window.OG || {};
         ? `<span class="badge bad">${OG.icon('circle-x')} getrennt</span>`
         : `<span class="badge ${route[1]}">${p.host ? OG.icon('crown') : OG.icon('circle-check-big')} ${route[0]}</span>`
           + (p.ms != null ? ` <span class="ms" title="Zeit für Hin- und Rückweg einer Nachricht zum Gastgeber">${p.ms} ms</span>` : '');
-      const controls = mine ? `
-        <div class="life-buttons">
-          <button data-d="-5">−5</button>
-          <button data-d="-1" aria-label="1 Leben weniger">${OG.icon('minus')}</button>
-          <button data-d="1" aria-label="1 Leben mehr">${OG.icon('plus')}</button>
-          <button data-d="5">+5</button>
-        </div>` : '';
       const deck = p.deck
         ? `<div class="pdeck" title="${esc(p.deck.commanders.map((c) => c.name).join(' + '))}">
              <div class="pdeck-imgs">${p.deck.commanders.map((c) => c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">` : '').join('')}</div>
@@ -193,8 +202,6 @@ window.OG = window.OG || {};
         <div class="player${mine ? ' mine' : ''}${p.online ? '' : ' offline'}">
           <div class="player-head"><span class="pname">${esc(p.name)}${mine ? ' <span class="you">(du)</span>' : ''}</span>${status}</div>
           ${deck}
-          <div class="life">${OG.icon('heart')}<span>${p.life}</span></div>
-          ${controls}
         </div>`;
     }).join('');
   }
@@ -293,7 +300,8 @@ window.OG = window.OG || {};
     $('#btn-create').addEventListener('click', createRoom);
     $('#btn-resume').addEventListener('click', resumeRoom);
     $('#btn-resume-drop').addEventListener('click', () => {
-      if (confirm('Gespeicherte Partie wirklich verwerfen? Das lässt sich nicht rückgängig machen.')) { OG.dropSave(); renderResume(); }
+      OG.ui.confirm({ title: 'Gespeicherte Partie verwerfen?', text: 'Das lässt sich nicht rückgängig machen.', ok: 'Verwerfen', danger: true })
+        .then((ok) => { if (ok) { OG.dropSave(); renderResume(); } });
     });
     $('#btn-help').addEventListener('click', () => OG.help.open());
     document.querySelectorAll('[data-help-open]').forEach((b) => b.addEventListener('click', () => OG.help.open()));
@@ -303,7 +311,14 @@ window.OG = window.OG || {};
     $('#btn-leave').addEventListener('click', leaveRoom);
     $('#copy-link').addEventListener('click', () => {
       const link = inviteLink();
-      navigator.clipboard.writeText(link).then(() => toast('Einladungslink kopiert.'), () => prompt('Link kopieren:', link));
+      navigator.clipboard.writeText(link).then(() => toast('Einladungslink kopiert.'),
+        () => OG.ui.ask({ title: 'Einladungslink', text: 'Kopieren mit Strg + C:', value: link, ok: 'Fertig' }));
+    });
+    $('#life-setting').addEventListener('change', async (e) => {
+      if (e.target.id !== 'life-select' || !session || !isHost || !session.setStartLife) return;
+      let v = e.target.value;
+      if (v === 'custom') v = await OG.ui.ask({ title: 'Startleben für alle', text: 'Mit wie vielen Lebenspunkten beginnen alle?', value: 40, number: true, min: 1, max: 999, ok: 'Übernehmen' });
+      if (v) session.setStartLife(Number(v)); else renderLifeSetting(last.settings);
     });
     $('#btn-start').addEventListener('click', () => {
       if (!session || !isHost) return;
@@ -311,7 +326,9 @@ window.OG = window.OG || {};
       if (err) toast(err);
     });
     $('#btn-end').addEventListener('click', () => {
-      if (session && isHost && confirm('Partie für alle beenden und zurück in den Vorraum? Der Spielstand wird gelöscht und kann nicht fortgesetzt werden.')) session.endGame();
+      if (!session || !isHost) return;
+      OG.ui.confirm({ title: 'Partie beenden?', text: 'Alle kehren in den Vorraum zurück. Der Spielstand wird gelöscht und kann nicht fortgesetzt werden.', ok: 'Partie beenden', danger: true })
+        .then((ok) => { if (ok && session) session.endGame(); });
     });
     $('#table').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
@@ -320,7 +337,7 @@ window.OG = window.OG || {};
       if (pb && session) session.changePoison(Number(pb.dataset.p));
     });
     OG.table.initPreview($('#preview'));
-    OG.table.initInteractions((a) => { if (session) session.act(a); });
+    OG.table.initInteractions((a) => { if (session) session.act(a); }, { life: (d) => { if (session) session.changeLife(d); }, poison: (d) => { if (session) session.changePoison(d); } });
     $('#players').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-d]');
       if (b && session) session.changeLife(Number(b.dataset.d));

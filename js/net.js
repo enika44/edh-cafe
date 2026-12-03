@@ -101,13 +101,15 @@ window.OG = window.OG || {};
     const conns = new Map();   // playerId → DataConnection
     let peer, code, tries = 0, sameTries = 0, pingTimer = null, closed = false, saveTimer = null;
     let game = resume ? resume.game : null;   // Spielstand (OG.game) oder null = Vorraum
+    let startLife = (resume && resume.startLife) || START_LIFE;   // Startleben für alle, legt der Gastgeber im Vorraum fest
 
     const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, poison: p.poison || 0, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
       deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
     function broadcast() {
       const list = pub();
-      conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: game ? OG.game.viewFor(game, pid) : null }); });
-      cb.onState(list, me.id, game ? OG.game.viewFor(game, me.id) : null);
+      const settings = { startLife };
+      conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: game ? OG.game.viewFor(game, pid) : null, settings }); });
+      cb.onState(list, me.id, game ? OG.game.viewFor(game, me.id) : null, settings);
       scheduleSave();
     }
 
@@ -118,7 +120,7 @@ window.OG = window.OG || {};
       saveTimer = setTimeout(() => {
         try {
           localStorage.setItem(OG.SAVE_KEY, JSON.stringify({
-            code, savedAt: Date.now(), game,
+            code, savedAt: Date.now(), game, startLife,
             players: players.map((p) => ({ id: p.id, cid: p.cid, name: p.name, life: p.life, poison: p.poison || 0, host: !!p.host, deck: p.deck || null })),
           }));
         } catch (e) { cb.onInfo('Spielstand konnte nicht gesichert werden (Browser-Speicher voll?).'); }
@@ -129,6 +131,7 @@ window.OG = window.OG || {};
     function startGame() {
       const seats = players.filter((p) => p.online && p.deck && p.deck.commanders.length);
       if (!seats.length) return 'Noch niemand hat ein Deck gewählt.';
+      players.forEach((p) => { p.life = startLife; p.poison = 0; });   // alle starten mit demselben Leben
       game = OG.game.create(seats);
       broadcast();
       return null;
@@ -141,7 +144,7 @@ window.OG = window.OG || {};
       broadcast();
     }
     function endGame() {
-      game = null; players.forEach((p) => { p.life = START_LIFE; p.poison = 0; });
+      game = null; players.forEach((p) => { p.life = startLife; p.poison = 0; });
       clearTimeout(saveTimer); OG.dropSave();   // beendete Partie muss nicht fortgesetzt werden
       broadcast();
     }
@@ -186,7 +189,7 @@ window.OG = window.OG || {};
               setTimeout(() => conn.close(), 500);
               return;
             }
-            player = { id: 'p' + Math.random().toString(36).slice(2, 8), cid, life: START_LIFE, route: null, ms: null };
+            player = { id: 'p' + Math.random().toString(36).slice(2, 8), cid, life: startLife, route: null, ms: null };
             players.push(player);
           }
           player.name = pname;
@@ -218,13 +221,16 @@ window.OG = window.OG || {};
     function changePoison(p, delta) {
       const next = Math.min(Math.max((p.poison || 0) + (delta > 0 ? 1 : -1), 0), 99);
       if (next === (p.poison || 0)) return;
+      if (game) OG.game.logCounter(game, p.id, 'poison', 'Gift', p.poison || 0, next);   // Spielprotokoll
       p.poison = next;
       broadcast();
     }
 
     function changeLife(p, delta) {
+      if (!game) return;   // im Vorraum gilt das gemeinsame Startleben
       delta = Math.trunc(Number(delta));
       if (!delta || Math.abs(delta) > 100) return;
+      if (game) OG.game.logCounter(game, p.id, 'life', 'Leben', p.life, p.life + delta);   // Spielprotokoll
       p.life += delta;
       broadcast();
     }
@@ -266,6 +272,13 @@ window.OG = window.OG || {};
       changePoison: (delta) => changePoison(me, delta),
       setDeck: (deck) => setDeck(me, deck),
       act: (a) => act(me, a),
+      setStartLife(n) {
+        n = Math.trunc(Number(n));
+        if (game || !(n >= 1 && n <= 999)) return;
+        startLife = n;
+        players.forEach((p) => { p.life = n; });
+        broadcast();
+      },
       startGame,
       endGame,
       leave() { closed = true; clearInterval(pingTimer); if (peer) peer.destroy(); },
@@ -298,7 +311,7 @@ window.OG = window.OG || {};
             if (pendingDeck !== undefined) conn.send({ t: 'deck', deck: pendingDeck });   // schon gewähltes Deck nachreichen
             return;
           }
-          if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId, msg.game || null); return; }
+          if (msg.t === 'state') { if (meId) cb.onState(msg.players, meId, msg.game || null, msg.settings || {}); return; }
           if (msg.t === 'net') { if (meId) cb.onNet(msg.net); return; }
           if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
           if (msg.t === 'reject') { fail(msg.reason); return; }

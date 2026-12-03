@@ -25,6 +25,7 @@ OG.table = (function () {
     manifest: { label: 'Manifest', icon: 'eye-off', img: 'https://cards.scryfall.io/normal/front/0/1/01104ab1-84e1-4c78-853d-637c6554bdf9.jpg' },  // tdsk/18
     cloak: { label: 'Cloak', icon: 'venetian-mask', ward: true, img: 'https://cards.scryfall.io/normal/front/2/4/241b3b6d-a25f-4a43-b5d6-1d1079e7e498.jpg' },    // tmkm/21
   };
+  const MANA = [['W', 'Weiß'], ['U', 'Blau'], ['B', 'Schwarz'], ['R', 'Rot'], ['G', 'Grün'], ['C', 'Farblos']];
   const LAND_X0 = 46; // Länderreihe: Platz links für die senkrechte Beschriftung „Länder“
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
@@ -147,6 +148,7 @@ OG.table = (function () {
         ${z.looking ? `<span class="opp-looking">${OG.icon(z.looking === 'search' ? 'search' : 'eye')} ${z.looking === 'search' ? 'durchsucht Bibliothek' : `schaut oberste ${z.peekN} an`}</span>` : ''}
         ${z.mulligans ? `<span class="opp-mull" title="Anzahl Mulligans">Mulligan ×${z.mulligans}</span>` : ''}
         ${statusChips(pid)}
+        ${manaChips(pid)}
         ${cmdDamageChips(pid, z)}
         ${p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('droplet')} ${p.poison}</span>` : ''}
         <span class="opp-life">${OG.icon('heart')} ${p.life}</span>
@@ -156,6 +158,19 @@ OG.table = (function () {
         <div class="bf bf-small">${battlefield(z.battlefield, false)}</div>
       </div>
     </div>`;
+  }
+
+  // kleines Zählerfeld in der linken Spalte: Klick +1, Rechtsklick −1 (Nutzerwunsch, spart Knöpfe)
+  function cntChip(kind, icon, label, n, title) {
+    return `<button class="cnt-chip${n ? ' some' : ''}" data-cnt="${kind}" title="${title} – Klick +1, Rechtsklick −1">${OG.icon(icon)}<span>${label}</span><b>${n}</b></button>`;
+  }
+
+  // Mana-Pool eines Gegners (nur wenn etwas drin ist)
+  function manaChips(pid) {
+    const pool = ((st.view && st.view.mana) || {})[pid] || {};
+    const list = MANA.filter(([c]) => pool[c]);
+    if (!list.length) return '';
+    return `<span class="opp-mana" title="Mana-Pool">${list.map(([c, label]) => `<span class="mana-pip m-${c}" title="${label}">${pool[c]}</span>`).join('')}</span>`;
   }
 
   // Commander-Schaden, den ICH vom Commander dieses Gegners bekommen habe (je Commander ein Zähler, Partner getrennt).
@@ -190,46 +205,47 @@ OG.table = (function () {
     }
     const me = byId.get(meId) || { life: 0 };
     const z = view.zones[meId];
-    // Eigener Bereich: oben das große Spielfeld, unten eine Leiste mit Leben, Commander, Hand und Stapeln
+    // Eigener Bereich (Nutzerwunsch): oben das Spielfeld über die volle Breite; darunter links eine Spalte mit
+    // Leben, Gift, Storm, Mana-Pool und Knöpfen, rechts daneben die Länderreihe und die Leiste mit Commander, Hand, Stapeln
+    const lands = z.battlefield.filter((c) => c.area === 'land'), main = z.battlefield.filter((c) => c.area !== 'land');
+    const pool = (view.mana || {})[meId] || {};
     root.innerHTML = `${opps}
-      <div class="me-area">
-        <div class="bf bf-big">${battlefield(z.battlefield, true)}</div>
-      </div>
-      <div class="me-bar${view.turn && view.turn.pid === meId ? ' active' : ''}">
-        <div class="bar-block me-stats">
-          <div class="me-life" title="Deine Lebenspunkte">
-            <button data-d="-5" title="5 Leben weniger">−5</button>
-            <button data-d="-1" title="1 Leben weniger">−</button>
-            <span class="life-num">${OG.icon('heart')}${me.life}</span>
-            <button data-d="1" title="1 Leben mehr">+</button>
-            <button data-d="5" title="5 Leben mehr">+5</button>
+      <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
+        <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
+        <div class="me-col">
+          <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
+          <div class="cnt-row" title="Zähler: Klick +1, Rechtsklick −1">
+            ${cntChip('poison', 'droplet', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
+            ${cntChip('storm', 'zap', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
+            ${cntChip('energy', 'battery', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
+            ${cntChip('exp', 'star', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
           </div>
-          <div class="me-row2">
-            <span class="me-poison${me.poison ? ' some' : ''}" title="Deine Giftmarken (ab 10 verloren)">
-              <button data-p="-1" title="1 Giftmarke weniger">−</button>
-              <span>${OG.icon('droplet')}${me.poison || 0}</span>
-              <button data-p="1" title="1 Giftmarke mehr">+</button>
-            </span>
-            <button class="tok-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')} Token</button>
+          <div class="mana-row" title="Mana-Pool, z. B. aus Rituals: Klick +1, Rechtsklick −1. Leert sich beim Zugwechsel.">
+            ${MANA.map(([c, label]) => `<button class="mana m-${c}${pool[c] ? ' some' : ''}" data-mana="${c}" title="${label}: Klick +1, Rechtsklick −1">${c}<b>${pool[c] || ''}</b></button>`).join('')}
+            <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
           </div>
           <div class="me-buttons">
             <button data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')} Ziehen</button>
             <button data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')} Enttappen</button>
-            <button data-ui="more" title="Energie, Erfahrung, Monarch, Initiative">${OG.icon('ellipsis')}</button>
+            <button data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
           </div>
+          <button class="tok-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')} Spielstein erzeugen</button>
         </div>
-        <div class="bar-block me-cmd" data-drop="command" title="Commander-Zone">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
-        <div class="hand-area" data-drop="hand" title="Deine Hand – sehen nur du. Doppelklick = ausspielen, Rechtsklick = Menü, Maus darüber = groß ansehen">
-          <div class="hand-count">${OG.icon('hand')}<b>${z.hand.length}</b></div>
-          <div class="hand">${z.hand.map((c) => card(c, 'hand')).join('')}</div>
-        </div>
-        <div class="bar-block me-piles">
-          <div class="pile lib" data-drop="library" title="Bibliothek: ${z.library} – Klick = 1 Karte ziehen, Rechtsklick = mehr">
-            <div class="pile-card">${z.library ? back() : '<div class="card empty"></div>'}</div>
-            <div class="pile-label">${OG.icon('layers')} <b>${z.library}</b></div>
+        <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-label">${OG.icon('mountain')} Länder</span>${slots(lands, true, 'land')}</div>
+        <div class="me-bar">
+          <div class="bar-block me-cmd" data-drop="command" title="Commander-Zone">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
+          <div class="hand-area" data-drop="hand" title="Deine Hand – sehen nur du. Doppelklick = ausspielen, Rechtsklick = Menü, Maus darüber = groß ansehen">
+            <div class="hand-count">${OG.icon('hand')}<b>${z.hand.length}</b></div>
+            <div class="hand">${z.hand.map((c) => card(c, 'hand')).join('')}</div>
           </div>
-          ${pile(meId, 'graveyard', z.graveyard, 'skull', true)}
-          ${pile(meId, 'exile', z.exile, 'ban', true)}
+          <div class="bar-block me-piles">
+            <div class="pile lib" data-drop="library" title="Bibliothek: ${z.library} – Klick = 1 Karte ziehen, Rechtsklick = mehr">
+              <div class="pile-card">${z.library ? back() : '<div class="card empty"></div>'}</div>
+              <div class="pile-label">${OG.icon('layers')} <b>${z.library}</b></div>
+            </div>
+            ${pile(meId, 'graveyard', z.graveyard, 'skull', true)}
+            ${pile(meId, 'exile', z.exile, 'ban', true)}
+          </div>
         </div>
       </div>`;
     fitMini(root);
@@ -351,14 +367,14 @@ OG.table = (function () {
   const nameOf = (pid) => (st.players.find((p) => p.id === pid) || {}).name || '?';
 
   // Monarch, Initiative, Energie, Erfahrung eines Spielers als kleine Plaketten
-  function statusChips(pid) {
+  function statusChips(pid, noCounts) {   // noCounts: Energie/Erfahrung weglassen (eigene stehen in der linken Spalte)
     const v = st.view || {};
     const pc = (v.pc || {})[pid] || {};
     const out = [];
     if (v.monarch === pid) out.push(`<span class="st-chip gold" title="Monarch: zieht am Ende des Zuges eine Karte">${OG.icon('crown')} Monarch</span>`);
     if (v.initiative === pid) out.push(`<span class="st-chip gold" title="Hat die Initiative (Undercity)">${OG.icon('castle')} Initiative</span>`);
-    if (pc.energy) out.push(`<span class="st-chip" title="Energie">${OG.icon('zap')} ${pc.energy}</span>`);
-    if (pc.exp) out.push(`<span class="st-chip" title="Erfahrung">${OG.icon('star')} ${pc.exp}</span>`);
+    if (pc.energy && !noCounts) out.push(`<span class="st-chip" title="Energie">${OG.icon('zap')} ${pc.energy}</span>`);
+    if (pc.exp && !noCounts) out.push(`<span class="st-chip" title="Erfahrung">${OG.icon('star')} ${pc.exp}</span>`);
     return out.join('');
   }
 
@@ -371,13 +387,14 @@ OG.table = (function () {
     const me = st.players.find((p) => p.id === st.meId) || {};
     const activeP = st.players.find((p) => p.id === v.turn.pid) || {};
     const canPass = mine || (me.host && !activeP.online);   // Gastgeber darf weitergeben, wenn der aktive Spieler weg ist
-    const own = statusChips(st.meId);
+    const own = statusChips(st.meId, true);
     bar.innerHTML = `
       <span class="tb-turn${mine ? ' mine' : ''}">Zug ${v.turn.n} · ${mine ? '<b>Du bist dran</b>' : `<b>${esc(nameOf(v.turn.pid))}</b> ist dran`}</span>
       ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
-      <span class="tb-storm" title="Storm-Zähler: Zauber in diesem Zug (setzt sich beim Zugwechsel zurück)">Storm <button data-tb="storm-">−</button><b>${v.storm || 0}</b><button data-tb="storm+">+</button></span>
       <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
-      ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}`;
+      ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}
+      ${logTicker()}`;
+    renderLogPop();
     // Würfelergebnis einmal einblenden
     const r = v.roll;
     if (st.rollSeen === undefined) st.rollSeen = r ? r.id : 0;
@@ -392,6 +409,27 @@ OG.table = (function () {
     }
   }
 
+  // Spielprotokoll: neueste Zeile in der Zugleiste, Klick öffnet die letzten 50 (neueste oben)
+  function logLine(e) {
+    const who = e.pid === st.meId ? 'Du' : esc(nameOf(e.pid));
+    const text = esc(e.text).replace(/@([a-z0-9]+)@/g, (m, id) => (id === st.meId ? 'du' : esc(nameOf(id))));
+    return `<b>${who}</b> ${text}`;
+  }
+  function logTicker() {
+    const log = (st.view && st.view.log) || [];
+    const e = log[log.length - 1];
+    return `<button class="tb-log" data-tb="log" title="Spielprotokoll öffnen (letzte 50 Aktionen)">${OG.icon('scroll')} <span>${e ? logLine(e) : 'Protokoll'}</span></button>`;
+  }
+  function renderLogPop() {
+    const pop = document.getElementById('log-pop');
+    if (!st.logOpen || !st.view) { if (pop) pop.remove(); return; }
+    const box = pop || Object.assign(document.createElement('div'), { id: 'log-pop', className: 'log-pop' });
+    if (!pop) document.body.appendChild(box);
+    const log = (st.view.log || []).slice().reverse();
+    box.innerHTML = `<div class="log-head"><b>Spielprotokoll</b><button data-logclose title="Schließen">${OG.icon('circle-x')}</button></div>
+      <ol class="log-list">${log.map((e) => `<li>${logLine(e)}</li>`).join('') || '<li class="muted">Noch nichts passiert.</li>'}</ol>`;
+  }
+
   function showToast(html) {
     let t = document.getElementById('table-toast');
     if (!t) { t = document.createElement('div'); t.id = 'table-toast'; t.className = 'table-toast'; document.body.appendChild(t); }
@@ -402,10 +440,12 @@ OG.table = (function () {
   }
 
   function initTurnBar() {
+    document.addEventListener('click', (e) => { if (e.target.closest('#log-pop [data-logclose]')) { st.logOpen = false; renderLogPop(); } });
     document.addEventListener('click', (e) => {
       const b = e.target.closest('#turn-bar [data-tb]');
       if (!b) return;
       const k = b.dataset.tb;
+      if (k === 'log') { st.logOpen = !st.logOpen; renderLogPop(); return; }
       if (k === 'end') st.act({ a: 'endTurn' });
       else if (k === 'storm+') st.act({ a: 'storm', d: 1 });
       else if (k === 'storm-') st.act({ a: 'storm', d: -1 });
@@ -426,11 +466,6 @@ OG.table = (function () {
     const v = st.view || {};
     const act = st.act;
     openMenu(x, y, [
-      { label: 'Energie +1', icon: 'zap', run: () => act({ a: 'pcount', kind: 'energy', d: 1 }) },
-      { label: 'Energie −1', icon: 'zap', run: () => act({ a: 'pcount', kind: 'energy', d: -1 }) },
-      { label: 'Erfahrung +1', icon: 'star', run: () => act({ a: 'pcount', kind: 'exp', d: 1 }) },
-      { label: 'Erfahrung −1', icon: 'star', run: () => act({ a: 'pcount', kind: 'exp', d: -1 }) },
-      '-',
       v.monarch === st.meId
         ? { label: 'Monarch abgeben', icon: 'crown', run: () => act({ a: 'designate', what: 'monarch', take: false }) }
         : { label: 'Ich werde Monarch', icon: 'crown', run: () => act({ a: 'designate', what: 'monarch', take: true }) },
@@ -493,9 +528,9 @@ OG.table = (function () {
       items.push('-',
         { label: '+1/+1-Marke dazu', icon: 'plus', run: () => act({ a: 'counter', iid, kind: '+1/+1', d: 1 }) },
         { label: '−1/−1-Marke dazu', icon: 'minus', run: () => act({ a: 'counter', iid, kind: '-1/-1', d: 1 }) },
-        { label: 'Andere Marke dazu …', icon: 'tag', run: () => {
-          const kind = (prompt('Welche Marke? (z. B. Ladung, Loyalität, Schild, Zeit)', 'Ladung') || '').trim();
-          if (kind) act({ a: 'counter', iid, kind, d: 1 });
+        { label: 'Andere Marke dazu …', icon: 'tag', run: async () => {
+          const kind = await OG.ui.ask({ title: 'Welche Marke?', text: 'z. B. Ladung, Loyalität, Schild, Zeit, Wissen', value: 'Ladung', ok: 'Marke dazu' });
+          if (kind) act({ a: 'counter', iid, kind: kind.slice(0, 20), d: 1 });
         } },
         { label: 'Kopie als Spielstein', icon: 'copy', run: () => act({ a: 'copy', iid, ...freeMainSpot() }) },
         '-');
@@ -531,19 +566,19 @@ OG.table = (function () {
     const act = st.act;
     return [
       { label: '1 Karte ziehen', icon: 'hand', run: () => act({ a: 'draw', n: 1 }) },
-      { label: 'Mehrere Karten ziehen …', icon: 'layers', run: () => {
-        const n = parseInt(prompt('Wie viele Karten ziehen?', '2'), 10);
-        if (n > 0) act({ a: 'draw', n });
+      { label: 'Mehrere Karten ziehen …', icon: 'layers', run: async () => {
+        const n = await OG.ui.ask({ title: 'Wie viele Karten ziehen?', value: 2, number: true, min: 1, max: 20, ok: 'Ziehen' });
+        if (n) act({ a: 'draw', n });
       } },
       '-',
-      { label: 'Oberste Karten ansehen (Scry/Surveil) …', icon: 'eye', run: () => {
-        const n = parseInt(prompt('Wie viele oberste Karten ansehen?', '1'), 10);
-        if (n > 0) act({ a: 'peek', n });
+      { label: 'Oberste Karten ansehen (Scry/Surveil) …', icon: 'eye', run: async () => {
+        const n = await OG.ui.ask({ title: 'Wie viele oberste Karten ansehen?', value: 1, number: true, min: 1, max: 20, ok: 'Ansehen' });
+        if (n) act({ a: 'peek', n });
       } },
       { label: 'Bibliothek durchsuchen …', icon: 'search', run: () => { st.libFilter = ''; act({ a: 'search' }); } },
       { label: 'Oberste Karte allen zeigen', icon: 'megaphone', run: () => act({ a: 'reveal', top: true }) },
-      { label: 'Mulligan (Hand neu ziehen) …', icon: 'refresh', run: () => {
-        if (confirm('Mulligan: Hand in die Bibliothek mischen und 7 neue Karten ziehen?\n(Danach legst du selbst die passende Anzahl Karten unter die Bibliothek – im Commander ist der erste Mulligan meist frei.)')) act({ a: 'mulligan' });
+      { label: 'Mulligan (Hand neu ziehen) …', icon: 'refresh', run: async () => {
+        if (await OG.ui.confirm({ title: 'Mulligan?', text: 'Deine Hand wird in die Bibliothek gemischt und du ziehst 7 neue Karten.\nDanach legst du selbst die passende Anzahl Karten unter die Bibliothek – im Commander ist der erste Mulligan meist frei.', ok: 'Mulligan' })) act({ a: 'mulligan' });
       } },
       '-',
       { label: 'Oberste Karte manifestieren (verdeckt 2/2)', icon: 'eye-off', run: () => act({ a: 'manifest', kind: 'manifest', ...freeMainSpot() }) },
@@ -710,11 +745,33 @@ OG.table = (function () {
   // ---------------------------------------------------------------------------
   // Maus: Ziehen & Ablegen, Klick, Doppelklick, Rechtsklick
   // ---------------------------------------------------------------------------
-  function initInteractions(act) {
+  // hooks: { life(d), poison(d) } – Leben und Gift laufen nicht über Spielaktionen, sondern direkt über die Verbindung
+  function initInteractions(act, hooks = {}) {
     st.act = act;
     initLib();
     initTurnBar();
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
+    // Zählerfelder der linken Spalte
+    function countBy(kind, d) {
+      if (kind === 'poison') { if (hooks.poison) hooks.poison(d); }
+      else if (kind === 'storm') act({ a: 'storm', d });
+      else if (kind === 'energy' || kind === 'exp') act({ a: 'pcount', kind, d });
+    }
+
+    // Leben: Klick +1 / Rechtsklick −1, gedrückt halten = nach 0,5 s alle 0,4 s ±5 (Nutzerwunsch, spart Knöpfe)
+    let hold = null;
+    const endHold = () => { if (!hold) return; clearTimeout(hold.t); if (!hold.repeated && hooks.life) hooks.life(hold.d); hold = null; };
+    document.addEventListener('pointerdown', (e) => {
+      const lb = (e.button === 0 || e.button === 2) && e.target.closest('#table [data-life-box]');
+      if (!lb) return;
+      const d = e.button === 2 ? -1 : 1;   // links = mehr, rechts = weniger
+      hold = { d, repeated: false };
+      const rep = () => { if (!hold) return; hold.repeated = true; if (hooks.life) hooks.life(d * 5); hold.t = setTimeout(rep, 400); };
+      hold.t = setTimeout(rep, 500);
+    });
+    document.addEventListener('pointerup', endHold);
+    document.addEventListener('pointercancel', () => { if (hold) { clearTimeout(hold.t); hold = null; } });
+    window.addEventListener('blur', () => { if (hold) { clearTimeout(hold.t); hold = null; } });
 
     document.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
@@ -808,6 +865,13 @@ OG.table = (function () {
       if (ctr) { act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: 1 }); return; }
       const dmg = e.target.closest('button[data-cmd]');
       if (dmg) { act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: 1 }); return; }
+      const cnt = e.target.closest('button[data-cnt]');
+      if (cnt) { countBy(cnt.dataset.cnt, 1); return; }
+      const mana = e.target.closest('button[data-mana]');
+      if (mana) { act({ a: 'mana', color: mana.dataset.mana, d: 1 }); return; }
+      if (e.target.closest('button[data-mana-clear]')) { act({ a: 'manaClear' }); return; }
+      const storm = e.target.closest('button[data-storm]');
+      if (storm) { act({ a: 'storm', d: Number(storm.dataset.storm) }); return; }
       if (e.target.closest('button[data-ui="tokens"]')) { openTokens(); return; }
       const more = e.target.closest('button[data-ui="more"]');
       if (more) { const r = more.getBoundingClientRect(); moreMenu(r.left, r.top - 4); return; }
@@ -824,6 +888,11 @@ OG.table = (function () {
       if (ctr) { e.preventDefault(); act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: -1 }); return; }
       const dmg = e.target.closest('button[data-cmd]');
       if (dmg) { e.preventDefault(); act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: -1 }); return; }
+      const mana = e.target.closest('button[data-mana]');
+      if (mana) { e.preventDefault(); act({ a: 'mana', color: mana.dataset.mana, d: -1 }); return; }
+      const cnt = e.target.closest('button[data-cnt]');
+      if (cnt) { e.preventDefault(); countBy(cnt.dataset.cnt, -1); return; }
+      if (e.target.closest('[data-life-box]')) { e.preventDefault(); return; }   // Rechtsklick aufs Leben zählt runter (siehe pointerdown)
       const el = e.target.closest('.card.own');
       if (el) { e.preventDefault(); openMenu(e.clientX, e.clientY, cardMenu(el.dataset.iid, el.dataset.zone)); return; }
       // Gegnerkarte auf dem Spielfeld: nur „Kopie als Spielstein“ (Klon-Effekte)
@@ -859,7 +928,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
+  function reset() { st.openPile = null; st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();
