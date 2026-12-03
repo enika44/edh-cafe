@@ -551,3 +551,6 @@ body.in-game .hand { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin
 /* Rasterspalte darf schmaler werden als ihr Inhalt, damit die Hand innerhalb der Leiste scrollt statt die Seite zu verbreitern */
 body.in-game .me-area { grid-template-columns: 58px minmax(0, 1fr); }
 body.in-game .me-bar, body.in-game .bf-own { min-width: 0; }
+/* Zählerfelder einheitlich ohne Farbe (Nutzerwunsch): kein farbiger Rahmen, keine farbigen Zahlen */
+.cnt-chip.some, .me-strip .cnt-chip.some { border-color: var(--line); color: var(--muted); }
+.cnt-chip.some b, .cnt-chip[data-cnt="poison"].some b, .cnt-chip[data-cnt="storm"].some b { color: var(--text); }
