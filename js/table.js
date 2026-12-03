@@ -218,7 +218,7 @@ OG.table = (function () {
           ${cntChip('poison', 'skull', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
           ${cntChip('energy', 'zap', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
-          ${cntChip('exp', 'star', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
+          ${cntChip('exp', 'graduation-cap', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
           <div class="strip-sep"></div>
           ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
@@ -374,7 +374,7 @@ OG.table = (function () {
     if (v.monarch === pid) out.push(`<span class="st-chip gold" title="Monarch: zieht am Ende des Zuges eine Karte">${OG.icon('crown')} Monarch</span>`);
     if (v.initiative === pid) out.push(`<span class="st-chip gold" title="Hat die Initiative (Undercity)">${OG.icon('castle')} Initiative</span>`);
     if (pc.energy && !noCounts) out.push(`<span class="st-chip" title="Energie">${OG.icon('zap')} ${pc.energy}</span>`);
-    if (pc.exp && !noCounts) out.push(`<span class="st-chip" title="Erfahrung">${OG.icon('star')} ${pc.exp}</span>`);
+    if (pc.exp && !noCounts) out.push(`<span class="st-chip" title="Erfahrung">${OG.icon('graduation-cap')} ${pc.exp}</span>`);
     return out.join('');
   }
 
