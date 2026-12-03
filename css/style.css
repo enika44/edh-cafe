@@ -648,3 +648,13 @@ body.in-game .opp > .bf-small { flex: 1; min-height: 0; }
 .opp-head .opp-tax { flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 16px; }
 .opp-head > span:not(.opp-name):not(.opp-counts), .opp-head .st-chip { flex: none; }
 .opp-head .st-chip { font-size: 11px; padding: 0 5px; }
+
+/* ---------- Gegnerkarten: getappt aufrecht + abgedunkelt, gleiche Karten gestapelt (Nutzerwunsch 2026-12-03) ---------- */
+.bf-small .bf-slot.flow { position: relative; }
+.bf-small .bf-slot.flow.tapped { transform: none; }
+.bf-small .bf-slot.flow.tapped > .card { filter: brightness(.5) saturate(.6); }
+.bf-small .tap-mark { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: rgba(0, 0, 0, .75); color: #fff; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.bf-small .tap-mark .ic { width: 11px; height: 11px; }
+.bf-small .stack-n { position: absolute; right: 2px; bottom: 2px; background: var(--accent); color: var(--accent-text); font-size: 11px; font-weight: 700; line-height: 15px; padding: 0 4px; border-radius: 999px; pointer-events: none; }
+/* gestapelt: angedeutete zweite Karte dahinter */
+.bf-small .bf-slot.flow.stacked > .card { box-shadow: 3px -3px 0 -1px var(--line), 3px -3px 0 0 rgba(0, 0, 0, .4); }

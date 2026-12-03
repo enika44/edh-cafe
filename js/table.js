@@ -83,7 +83,21 @@ OG.table = (function () {
       // Gegnerfeld: Karten der Reihe nach nebeneinander (Reihenfolge wie beim Besitzer: oben links → unten rechts),
       // Größe passt fitMini() nach dem Zeichnen an, damit sich nichts überlappt
       const sorted = list.slice().sort((a, b) => (area === 'land' ? 0 : Math.round(a.y * 10) - Math.round(b.y * 10)) || a.x - b.x);
-      return sorted.map((c) => `<div class="bf-slot flow${c.tapped ? ' tapped' : ''}">${card(c, null, true)}</div>`).join('');
+      // Gleiche Karten (gleiches Bild, gleich getappt/umgedreht/verdeckt, ohne Marken) als eine Karte mit „×n“ (Nutzerwunsch, spart Platz)
+      const groups = [], byKey = new Map();
+      sorted.forEach((c) => {
+        const hasCtr = c.counters && Object.values(c.counters).some((n) => n);
+        const key = hasCtr ? null : [c.name, c.img, !!c.flipped, !!c.tapped, c.faceDown ? (c.fd || 'fd') : '', !!c.token].join('|');
+        const g = key && byKey.get(key);
+        if (g) g.push(c); else { const ng = [c]; groups.push(ng); if (key) byKey.set(key, ng); }
+      });
+      // Getappt (Nutzerwunsch): aufrecht lassen, abdunkeln + Symbol – quer gedrehte halbe Karten sahen komisch aus
+      return groups.map((g) => {
+        const c = g[0];
+        const n = g.length > 1 ? `<span class="stack-n" title="${g.length} gleiche Karten">×${g.length}</span>` : '';
+        const tap = c.tapped ? `<span class="tap-mark" title="getappt">${OG.icon('rotate-cw')}</span>` : '';
+        return `<div class="bf-slot flow${c.tapped ? ' tapped' : ''}${g.length > 1 ? ' stacked' : ''}" data-iids="${esc(g.map((x) => x.iid).join(' '))}">${card(c, null, true)}${tap}${n}</div>`;
+      }).join('');
     }
     return list.map((c) => {
       const x = Math.min(Math.max(Number(c.x) || 0, 0), 1), y = Math.min(Math.max(Number(c.y) || 0, 0), 1);
@@ -297,7 +311,8 @@ OG.table = (function () {
   // Mittelpunkt eines Pfeil-Endes auf dem Bildschirm (Karte oder Spielerbereich); null = gerade nicht sichtbar
   function anchor(end, viewerSide) {
     let el = null;
-    if (end.iid) el = document.querySelector(`#table .bf .card[data-iid="${CSS.escape(end.iid)}"], #table .me-cmd .card[data-iid="${CSS.escape(end.iid)}"]`) || document.querySelector(`#table .opp-name[data-cmd~="${CSS.escape(end.iid)}"]`);   // Gegner-Commander in der Commander-Zone: auf den Namen zeigen
+    if (end.iid) el = document.querySelector(`#table .bf .card[data-iid="${CSS.escape(end.iid)}"], #table .me-cmd .card[data-iid="${CSS.escape(end.iid)}"]`) || document.querySelector(`#table .bf-slot[data-iids~="${CSS.escape(end.iid)}"] .card`)   // gestapelte Gegnerkarte
+        || document.querySelector(`#table .opp-name[data-cmd~="${CSS.escape(end.iid)}"]`);   // Gegner-Commander in der Commander-Zone: auf den Namen zeigen
     else if (end.pid) el = document.querySelector(`#table [data-target-pid="${CSS.escape(end.pid)}"]`);
     if (!el) return null;
     const r = el.getBoundingClientRect();

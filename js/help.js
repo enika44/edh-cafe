@@ -70,7 +70,8 @@ OG.help = (function () {
           ${rows([
             ['Gegner oben / seitlich', 'Knopf „Ansicht“ oben. Seitlich passt für sehr breite Bildschirme (Ultrawide): die Gegner stehen rechts untereinander, ihre Karten werden größer. Ohne eigene Wahl entscheidet die App nach der Fenstergröße.'],
             ['Gegner am Zug vergrößern', 'Wer dran ist, bekommt doppelt so viel Platz (abschaltbar im selben Menü)'],
-            ['Commander der Gegner', 'Maus auf den Namen in der Kopfzeile zeigt den Commander groß. Spielt er ihn aus, liegt er normal auf dem Spielfeld.'],
+            ['Karten der Gegner', 'Getappte Karten sind abgedunkelt und tragen ein Dreh-Symbol. Gleiche Karten (z. B. 5 Goblin-Spielsteine) liegen als eine Karte mit „×5“ – getappte und ungetappte getrennt, Karten mit Marken immer einzeln.'],
+            ['Commander der Gegner','Maus auf den Namen in der Kopfzeile zeigt den Commander groß. Spielt er ihn aus, liegt er normal auf dem Spielfeld.'],
           ])}
         </section>
         <section>
