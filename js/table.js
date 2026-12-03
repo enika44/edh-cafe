@@ -225,7 +225,7 @@ OG.table = (function () {
           <div class="strip-sep"></div>
           <button class="strip-btn" data-act="draw" title="1 Karte ziehen (oder Klick auf die Bibliothek)">${OG.icon('hand')}</button>
           <button class="strip-btn" data-act="untapAll" title="Alle deine Karten enttappen">${OG.icon('rotate-ccw')}</button>
-          <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('plus')}</button>
+          <button class="strip-btn" data-ui="tokens" title="Spielstein (Token) erzeugen">${OG.icon('square-plus-corner')}</button>
           <button class="strip-btn" data-ui="more" title="Monarch, Initiative">${OG.icon('ellipsis')}</button>
         </div>
         <div class="bf bf-own">
@@ -647,7 +647,7 @@ OG.table = (function () {
     m.id = 'token-modal';
     m.className = 'pile-modal';
     m.innerHTML = `<div class="pile-dialog token-dialog">
-      <div class="pile-dialog-head"><h2>${OG.icon('plus')} Spielstein erzeugen</h2><button data-tclose>${OG.icon('circle-x')} Schließen</button></div>
+      <div class="pile-dialog-head"><h2>${OG.icon('square-plus-corner')} Spielstein erzeugen</h2><button data-tclose>${OG.icon('circle-x')} Schließen</button></div>
       <div class="token-form">
         <input id="tok-q" placeholder="Suche, z. B. goblin, treasure, 2/2 zombie …" autocomplete="off">
         <label class="tok-n">Anzahl <input id="tok-n" type="number" min="1" max="20" value="1"></label>
