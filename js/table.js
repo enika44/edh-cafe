@@ -769,6 +769,20 @@ OG.table = (function () {
       hold.t = setTimeout(rep, 500);
     });
     document.addEventListener('pointerup', endHold);
+
+    // Bibliothek: kurzer Klick = 1 Karte ziehen, langer Linksklick (0,5 s) = Fenster „Wie viele Karten ziehen?“ (Nutzerwunsch)
+    let libTimer = null, libLong = false;
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.target.closest('#table .pile.lib')) return;
+      libLong = false;
+      clearTimeout(libTimer);
+      libTimer = setTimeout(async () => {
+        libLong = true;
+        const n = await OG.ui.ask({ title: 'Wie viele Karten ziehen?', value: 2, number: true, min: 1, max: 20, ok: 'Ziehen' });
+        if (n) act({ a: 'draw', n });
+      }, 500);
+    });
+    ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => clearTimeout(libTimer)));
     document.addEventListener('pointercancel', () => { if (hold) { clearTimeout(hold.t); hold = null; } });
     window.addEventListener('blur', () => { if (hold) { clearTimeout(hold.t); hold = null; } });
 
@@ -876,7 +890,7 @@ OG.table = (function () {
       if (more) { const r = more.getBoundingClientRect(); moreMenu(r.left, r.top - 4); return; }
       const b = e.target.closest('button[data-act]');
       if (b) { act({ a: b.dataset.act, n: 1 }); return; }
-      if (e.target.closest('.pile.lib')) { act({ a: 'draw', n: 1 }); return; }
+      if (e.target.closest('.pile.lib')) { if (libLong) { libLong = false; return; } act({ a: 'draw', n: 1 }); return; }   // langes Drücken öffnet stattdessen die Auswahl
       const p = e.target.closest('[data-pile]');
       if (p) { const [pid, zone] = p.dataset.pile.split(':'); st.openPile = { pid, zone }; renderPile(); }
     });

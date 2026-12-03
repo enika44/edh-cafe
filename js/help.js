@@ -17,7 +17,7 @@ OG.help = (function () {
           <h3>Karten</h3>
           ${rows([
             ['<b>Ziehen</b> mit der Maus', 'Karte auf Spielfeld, Hand, Bibliothek, Friedhof, Exil oder Commander-Zone legen. Auf dem Spielfeld rastet sie ein; mit <kbd>Alt</kbd> frei ablegen.'],
-            ['<b>Klick</b>', 'Spielfeldkarte tappen/enttappen · Bibliothek: 1 Karte ziehen · Friedhof/Exil: alle Karten ansehen (auch beim Gegner)'],
+            ['<b>Klick</b>', 'Spielfeldkarte tappen/enttappen · Bibliothek: 1 Karte ziehen (<b>lange drücken</b> = Anzahl wählen) · Friedhof/Exil: alle Karten ansehen (auch beim Gegner)'],
             ['<b>Doppelklick</b>', 'Handkarte oder Commander ausspielen (Länder kommen automatisch in die Länderreihe)'],
             ['<b>Rechtsklick</b>', 'Menü mit allem Weiteren: Zonen, Marken, Kopie als Spielstein, Morph, Karte umdrehen, allen zeigen …'],
             ['<b>Maus darüber</b>', 'Karte groß am Rand ansehen – auch die kleinen Karten der Gegner'],
@@ -42,7 +42,7 @@ OG.help = (function () {
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
             ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
             ['Spielsteine', 'Knopf mit dem Quadrat-Plus in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
-            ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative). Ziehen: Klick auf deine Bibliothek.'],
+            ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],
           ])}
         </section>
         <section>
