@@ -618,3 +618,33 @@ body.in-game .opp { height: 215px; }
 .opp-deciding { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--warn); pointer-events: none; }
 .opp-deciding span { font-weight: 400; color: var(--muted); font-size: 13px; }
 .opp-deciding .ic { width: 18px; height: 18px; }
+
+/* ---------- Ansicht „Gegner seitlich“ (Ultrawide, Nutzerwunsch): Gegner untereinander rechts, eigener Bereich volle Höhe ---------- */
+#btn-view { display: none; }
+body.in-game #btn-view { display: inline-flex; }
+body.in-game.view-side .table { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 30vw, 1100px); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+body.in-game.view-side .me-area { grid-column: 1; grid-row: 1; }
+body.in-game.view-side .opps { grid-column: 2; grid-row: 1; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+body.in-game.view-side .opp { height: auto; min-height: 0; }
+body.in-game.view-side .opp > .bf-small .bf-lands { height: 30%; min-height: 50px; }
+/* Fokus: der Gegner am Zug bekommt per Inline-Stil 2fr; Übergang weich */
+.opps { transition: grid-template-columns .25s, grid-template-rows .25s; }
+
+/* ---------- Gegner mit schmaler Kopfzeile statt Info-Spalte (Nutzerwunsch 2026-12-03, kompakter) ----------
+   Commander erscheint nicht mehr als Karte: Maus auf den Namen zeigt ihn in der großen Vorschau. */
+body.in-game .opp { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px 5px; }
+body.in-game .opp > .bf-small { flex: 1; min-height: 0; }
+.opp > .opp-head { display: flex; align-items: center; justify-content: flex-start; gap: 6px; height: 22px; flex: none; white-space: nowrap; overflow: hidden; }
+.opp-head .opp-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; cursor: help; border-bottom: 1px dotted var(--muted); }
+.opp-head .opp-name:not([data-img]) { cursor: default; border-bottom: 0; }
+.opp-head .badge { flex: none; }
+.opp-head .opp-life { font-size: 16px; flex: none; margin-left: 2px; }
+.opp-head .opp-life .ic { width: 14px; height: 14px; }
+.opp-head .cmd-dmg { flex: none; font-size: 11px; padding: 0 4px; gap: 2px; line-height: 16px; }
+.opp-head .cmd-dmg .ic { width: 11px; height: 11px; }
+.opp-head .opp-counts { flex: none; display: inline-flex; gap: 8px; font-size: 12px; color: var(--muted); margin-left: 4px; }
+.opp-head .opp-counts span, .opp-head .opp-counts button { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.opp-head .opp-counts .ic { width: 12px; height: 12px; }
+.opp-head .opp-tax { flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; line-height: 16px; }
+.opp-head > span:not(.opp-name):not(.opp-counts), .opp-head .st-chip { flex: none; }
+.opp-head .st-chip { font-size: 11px; padding: 0 5px; }

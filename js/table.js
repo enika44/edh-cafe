@@ -92,6 +92,37 @@ OG.table = (function () {
     }).join('');
   }
 
+  // ---------------------------------------------------------------------------
+  // Ansicht (Nutzerwunsch): Gegner oben oder seitlich (Ultrawide), Fokus auf den Gegner am Zug.
+  // Gilt nur im eigenen Browser (og.view.v1); beim ersten Mal automatisch nach Bildschirmform.
+  // ---------------------------------------------------------------------------
+  const VIEW_KEY = 'og.view.v1';
+  function viewPrefs() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); } catch (e) { /* egal */ }
+    if (!v) v = { layout: window.innerWidth / window.innerHeight > 2.1 ? 'side' : 'top', focus: true, auto: true };
+    return v;
+  }
+  function setViewPrefs(v) {
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify({ layout: v.layout, focus: v.focus })); } catch (e) { /* egal */ }
+    applyViewClass();
+    if (st.view) render(document.getElementById('table'), st.view, st.players, st.meId);
+  }
+  function applyViewClass() {
+    const v = viewPrefs();
+    document.body.classList.toggle('view-side', v.layout === 'side');
+  }
+  function viewMenu(x, y) {
+    const v = viewPrefs();
+    const mark = (on) => (on ? 'circle-check-big' : 'circle-x');
+    openMenu(x, y, [
+      { label: 'Gegner oben', icon: v.layout === 'top' ? 'circle-check-big' : 'panel-top', run: () => setViewPrefs({ ...v, layout: 'top' }) },
+      { label: 'Gegner seitlich (breite Bildschirme)', icon: v.layout === 'side' ? 'circle-check-big' : 'panel-right', run: () => setViewPrefs({ ...v, layout: 'side' }) },
+      '-',
+      { label: `Gegner am Zug vergrößern: ${v.focus ? 'an' : 'aus'}`, icon: mark(v.focus), run: () => setViewPrefs({ ...v, focus: !v.focus }) },
+    ]);
+  }
+
   // Linke Zählerleiste: Inhalt gleichmäßig verkleinern, bis er in die verfügbare Höhe passt – nie scrollen (Nutzerwunsch)
   function fitStrip(root) {
     const strip = root.querySelector('.me-strip'), inner = strip && strip.querySelector('.strip-inner');
@@ -105,13 +136,14 @@ OG.table = (function () {
 
   // Gegnerfelder: Kartenkopf-Größe je Bereich so wählen, dass alle Karten ohne Überlappung passen
   // (oben mehrere Reihen, Länder eine Reihe). Unter MINI_MIN px wird nicht weiter verkleinert, dann überlappen sie.
-  const MINI_MAX = 52, MINI_MIN = 30, MINI_GAP = 3, HEAD_RATIO = 380 / 488;   // Kartenkopf = obere 380 von 680 px der Karte
+  // In der Ansicht „seitlich“ ist viel mehr Platz, dort dürfen die Kartenköpfe größer werden.
+  const MINI_MAX = 80, MINI_MAX_SIDE = 130, MINI_MIN = 30, MINI_GAP = 3, HEAD_RATIO = 380 / 488;   // Kartenkopf = obere 380 von 680 px der Karte
   function fitMini(root) {
     root.querySelectorAll('.bf-small .bf-zone').forEach((zone) => {
       const n = zone.querySelectorAll('.bf-slot').length;
       const W = zone.clientWidth - MINI_GAP * 2, H = zone.clientHeight - MINI_GAP * 2;
       const oneRow = zone.classList.contains('bf-lands');
-      let w = MINI_MAX;
+      let w = document.body.classList.contains('view-side') ? MINI_MAX_SIDE : MINI_MAX;
       for (; w > MINI_MIN; w--) {
         const cols = Math.floor((W + MINI_GAP) / (w + MINI_GAP));
         const rows = oneRow ? 1 : Math.max(Math.floor((H + MINI_GAP) / (w * HEAD_RATIO + MINI_GAP)), 1);
@@ -159,18 +191,25 @@ OG.table = (function () {
       statusChips(pid), manaChips(pid),
       p.poison ? `<span class="opp-poison" title="Giftmarken">${OG.icon('skull')} ${p.poison}</span>` : '',
     ].join('');
+    // Commander nicht als eigene Karte (Nutzerwunsch, kompakter): Maus auf den Namen zeigt ihn groß in der Vorschau.
+    // Partner: zwei Bilder nebeneinander; doppelseitiger Commander: beide Seiten.
+    const cmds = (p.deck && p.deck.commanders) || [];
+    const pv = cmds.length > 1 ? { img: cmds[0].img, back: cmds[1].img } : cmds.length ? { img: cmds[0].img, back: cmds[0].back } : {};
+    const inZone = z.command.map((c) => c.name);
+    const taxed = z.command.filter((c) => c.tax);
+    const cmdTitle = cmds.length ? `Commander: ${cmds.map((c) => c.name).join(' + ')}${inZone.length ? ` – in der Commander-Zone: ${inZone.join(', ')}` : ''}` : '';
+    const tax = taxed.map((c) => `<span class="opp-tax" title="Commander-Steuer für ${esc(c.name)}">+${c.tax * 2}</span>`).join('');
     return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
-      <div class="opp-info">
-        <div class="opp-name" title="${esc(p.name)}">${esc(p.name)}${p.online ? '' : ' <span class="badge bad">getrennt</span>'}</div>
-        <div class="opp-life-row"><span class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</span>${cmdDamageChips(pid, z)}</div>
-        <div class="opp-counts">
+      <div class="opp-head">
+        <span class="opp-name"${pv.img ? ` data-img="${esc(pv.img)}" data-back="${esc(pv.back || '')}"` : ''} data-cmd="${esc(z.command.map((c) => c.iid).join(' '))}" title="${esc(p.name)}${cmdTitle ? ' · ' + esc(cmdTitle) : ''}">${esc(p.name)}</span>${p.online ? '' : '<span class="badge bad">getrennt</span>'}
+        <span class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</span>${cmdDamageChips(pid, z)}
+        <span class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
           <span title="Bibliothek">${OG.icon('layers')} ${z.library}</span>
           <button class="link" data-pile="${pid}:graveyard" title="Friedhof ansehen">${OG.icon('tombstone')} ${z.graveyard.length}</button>
           <button class="link" data-pile="${pid}:exile" title="Exil ansehen">${OG.icon('ban')} ${z.exile.length}</button>
-        </div>
-        ${chips ? `<div class="opp-chips">${chips}</div>` : ''}
-        <div class="opp-cmd">${z.command.map((c) => card(c, null, true)).join('')}</div>
+        </span>
+        ${tax}${chips}
       </div>
       <div class="bf bf-small">${battlefield(z.battlefield, false)}${z.kept === false ? `<div class="opp-deciding">${OG.icon('hand')} wählt Starthand …${z.mulligans ? ` <span>(Mulligan ${z.mulligans})</span>` : ''}</div>` : ''}</div>
     </div>`;
@@ -258,7 +297,7 @@ OG.table = (function () {
   // Mittelpunkt eines Pfeil-Endes auf dem Bildschirm (Karte oder Spielerbereich); null = gerade nicht sichtbar
   function anchor(end, viewerSide) {
     let el = null;
-    if (end.iid) el = document.querySelector(`#table .bf .card[data-iid="${CSS.escape(end.iid)}"], #table .me-cmd .card[data-iid="${CSS.escape(end.iid)}"], #table .opp-cmd .card[data-iid="${CSS.escape(end.iid)}"]`);
+    if (end.iid) el = document.querySelector(`#table .bf .card[data-iid="${CSS.escape(end.iid)}"], #table .me-cmd .card[data-iid="${CSS.escape(end.iid)}"]`) || document.querySelector(`#table .opp-name[data-cmd~="${CSS.escape(end.iid)}"]`);   // Gegner-Commander in der Commander-Zone: auf den Namen zeigen
     else if (end.pid) el = document.querySelector(`#table [data-target-pid="${CSS.escape(end.pid)}"]`);
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -345,13 +384,18 @@ OG.table = (function () {
 
   // view: OG.game.viewFor(...), players: Spielerliste aus dem Netz, meId: eigene ID
   function render(root, view, players, meId) {
+    applyViewClass();
     st.view = view; st.players = players; st.meId = meId;
     const byId = new Map(players.map((p) => [p.id, p]));
     const seated = view.order.includes(meId);
     const idx = seated ? view.order.indexOf(meId) : -1;
     const others = view.order.slice(idx + 1).concat(view.order.slice(0, Math.max(idx, 0))).filter((id) => id !== meId);
 
-    const opps = `<div class="opps opps-${others.length}">${others.map((id) => opponent(id, byId.get(id) || { name: '?', life: 0, online: false }, view.zones[id])).join('')}</div>`;
+    // Fokus (Ansicht-Einstellung): der Gegner am Zug bekommt doppelt so viel Platz wie die anderen
+    const v = viewPrefs();
+    const sizes = others.map((id) => (v.focus && others.length > 1 && view.turn && view.turn.pid === id ? '2fr' : '1fr')).join(' ');
+    const oppStyle = others.length ? ` style="${v.layout === 'side' ? 'grid-template-rows' : 'grid-template-columns'}:${sizes}"` : '';
+    const opps = `<div class="opps opps-${others.length}"${oppStyle}>${others.map((id) => opponent(id, byId.get(id) || { name: '?', life: 0, online: false }, view.zones[id])).join('')}</div>`;
     if (!seated) {
       root.innerHTML = opps + '<div class="panel muted">Du schaust zu (kein Deck beim Spielstart).</div>';
       fitMini(root);
@@ -549,6 +593,7 @@ OG.table = (function () {
     bar.innerHTML = `
       <span class="tb-turn${mine ? ' mine' : ''}">Zug ${v.turn.n} · ${mine ? '<b>Du bist dran</b>' : `<b>${esc(nameOf(v.turn.pid))}</b> ist dran`}</span>
       ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
+      <button data-tb="undo"${v.canUndo ? '' : ' disabled'} title="${v.canUndo ? 'Deine letzte Aktion zurücknehmen (Strg+Z)' : 'Rückgängig geht nur für deine eigene letzte Aktion, solange seitdem niemand sonst etwas gemacht hat (nicht nach Mischen, Würfeln, Mulligan, Scry/Suche oder Aufdecken)'}">${OG.icon('undo-2')} Rückgängig</button>
       <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
       ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}
       ${(v.arrows || []).some((a) => a.by === st.meId) ? `<button data-tb="arrows" title="Deine Pfeile entfernen">${OG.icon('crosshair')} Pfeile weg</button>` : ''}
@@ -606,6 +651,7 @@ OG.table = (function () {
       const k = b.dataset.tb;
       if (k === 'log') { st.logOpen = !st.logOpen; renderLogPop(); return; }
       if (k === 'arrows') { st.act({ a: 'arrowClear' }); return; }
+      if (k === 'undo') { st.act({ a: 'undo' }); return; }
       if (k === 'end') st.act({ a: 'endTurn' });
       else if (k === 'storm+') st.act({ a: 'storm', d: 1 });
       else if (k === 'storm-') st.act({ a: 'storm', d: -1 });
@@ -947,6 +993,7 @@ OG.table = (function () {
     initTurnBar();
     initAim();
     initMulligan();
+    document.addEventListener('click', (e) => { const b = e.target.closest('#btn-view'); if (b) { const r = b.getBoundingClientRect(); viewMenu(r.left, r.bottom + 4); } });
     let drag = null;   // { iid, zone, el, sx, sy, ox, oy, ghost, started }
     // Zählerfelder der linken Spalte
     function countBy(kind, d) {
@@ -1119,6 +1166,9 @@ OG.table = (function () {
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { closeMenu(); closeFace(); closeTokens();if (st.openPile) { st.openPile = null; renderPile(); } }
+      // Strg+Z = eigene letzte Aktion rückgängig (nicht beim Tippen in einem Eingabefeld)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.body.classList.contains('in-game')
+        && !e.target.closest('input, textarea, select') && st.view && st.view.turn) { e.preventDefault(); st.act({ a: 'undo' }); }
     });
 
     // Mausrad über der eigenen Leiste (Hand): schiebt die Handkarten seitlich, die Seite selbst scrollt nie (Nutzerwunsch)
@@ -1139,20 +1189,27 @@ OG.table = (function () {
   // Große Vorschau beim Darüberfahren (für alle Karten mit Bild)
   function initPreview(box) {
     // Größe des Tischs beobachten (Fenster, Leisten, Zoom): Gegnerfelder und Zählerleiste neu einpassen
-    const refit = () => { const t = document.getElementById('table'); if (t && !t.hidden) { fitMini(t); fitStrip(t); } };
+    const refit = () => {
+      const t = document.getElementById('table');
+      if (!t || t.hidden) return;
+      // Automatik: Fenster wurde z. B. auf einen breiten Bildschirm gezogen → Ansicht neu wählen und neu zeichnen
+      const was = document.body.classList.contains('view-side');
+      if (st.view && (viewPrefs().layout === 'side') !== was) { render(t, st.view, st.players, st.meId); return; }
+      fitMini(t); fitStrip(t);
+    };
     window.addEventListener('resize', refit);
     if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('table'));
     document.addEventListener('mouseover', (e) => {
       if (document.body.classList.contains('dragging')) return;
-      const el = e.target.closest('.card[data-img]');
-      if (!el || !el.dataset.img || !el.closest('#table, #pile-modal, #token-modal, #lib-modal, #reveal-modal')) return;
+      const el = e.target.closest('.card[data-img], .opp-name[data-img]');
+      if (!el || !el.dataset.img ||!el.closest('#table, #pile-modal, #token-modal, #lib-modal, #reveal-modal')) return;
       const backImg = el.dataset.back;
       box.innerHTML = `<img src="${esc(el.dataset.img)}" alt="">` + (backImg ? `<img src="${esc(backImg)}" alt="">` : '');
       box.classList.toggle('left', e.clientX > window.innerWidth / 2);   // Vorschau auf der anderen Seite als die Maus
       box.hidden = false;
     });
     document.addEventListener('mouseout', (e) => {
-      const el = e.target.closest('.card[data-img]');
+      const el = e.target.closest('.card[data-img], .opp-name[data-img]');
       if (el && !el.contains(e.relatedTarget)) box.hidden = true;
     });
   }

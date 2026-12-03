@@ -591,5 +591,5 @@ OG.game = (function () {
       turn: game.turn || null, storm: game.storm || 0, pc: game.pc || {}, monarch: game.monarch || null, initiative: game.initiative || null, roll: game.roll || null };
   }
 
-  return { create, viewFor, apply, logCounter, ZONES };
+  return { create, viewFor, apply, logCounter, addLog, ZONES };
 })();

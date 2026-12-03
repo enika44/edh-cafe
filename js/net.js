@@ -4,7 +4,7 @@
 // der Gastgeber wendet sie an und schickt allen den neuen Stand.
 //
 // Nachrichten Mitspieler → Gastgeber: hello {name, clientId}, life {delta}, poison {delta}, deck {deck}, act {a}, pong {ts}
-// Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players, game}, net {net}, reject {reason}, ping {ts}
+// Nachrichten Gastgeber → Mitspieler: welcome {you}, state {players, game}, net {net}, reject {reason}, ping {ts}, info {text}
 window.OG = window.OG || {};
 
 (function () {
@@ -101,15 +101,27 @@ window.OG = window.OG || {};
     const conns = new Map();   // playerId → DataConnection
     let peer, code, tries = 0, sameTries = 0, pingTimer = null, closed = false, saveTimer = null;
     let game = resume ? resume.game : null;   // Spielstand (OG.game) oder null = Vorraum
+    // Rückgängig: Stapel der letzten Aktionen (Spielstand davor), nur beim Gastgeber, geht beim Neuladen verloren
+    const UNDO_MAX = 30;
+    const NO_UNDO = ['roll', 'shuffle', 'mulligan', 'keep', 'peek', 'arrange', 'peekEnd', 'search', 'searchEnd', 'reveal'];
+    let undo = [];
     let startLife = (resume && resume.startLife) || START_LIFE;   // Startleben für alle, legt der Gastgeber im Vorraum fest
 
     const pub = () => players.map((p) => ({ id: p.id, name: p.name, life: p.life, poison: p.poison || 0, online: p.online, host: !!p.host, route: p.route, ms: p.ms,
       deck: p.deck ? { name: p.deck.name, commanders: p.deck.commanders, total: p.deck.total } : null }));
+    // Ansicht für einen Spieler + ob er gerade etwas rückgängig machen kann (seine Aktion liegt obenauf)
+    function viewOf(pid) {
+      if (!game) return null;
+      const v = OG.game.viewFor(game, pid);
+      const top = undo[undo.length - 1];
+      v.canUndo = !!(top && top.pid === pid);
+      return v;
+    }
     function broadcast() {
       const list = pub();
       const settings = { startLife };
-      conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: game ? OG.game.viewFor(game, pid) : null, settings }); });
-      cb.onState(list, me.id, game ? OG.game.viewFor(game, me.id) : null, settings);
+      conns.forEach((c, pid) => { if (c.open) c.send({ t: 'state', players: list, game: viewOf(pid), settings }); });
+      cb.onState(list, me.id, viewOf(me.id), settings);
       scheduleSave();
     }
 
@@ -133,18 +145,49 @@ window.OG = window.OG || {};
       if (!seats.length) return 'Noch niemand hat ein Deck gewählt.';
       players.forEach((p) => { p.life = startLife; p.poison = 0; });   // alle starten mit demselben Leben
       game = OG.game.create(seats);
+      undo = [];
       broadcast();
       return null;
     }
     // Spielaktion eines Spielers anwenden (Prüfung in OG.game.apply)
     function act(p, a) {
-      if (!game || !OG.game.apply(game, p.id, a)) return;
+      if (!game || !a) return;
+      if (a.a === 'undo') { undoLast(p); return; }
+      const before = JSON.stringify(game);
+      const logN = game.logN || 0;
+      if (!OG.game.apply(game, p.id, a)) return;
       // Commander-Schaden ist auch Lebensverlust: Leben gleich mitändern (wie bei üblichen Lebenspunkte-Zählern)
       if (a.a === 'cmdDmg') p.life += a.d > 0 ? -1 : 1;
+      if (NO_UNDO.includes(a.a)) undo = [];   // Zufall oder Blick in verdeckte Karten: davor kann man nicht mehr zurück
+      else {
+        const line = (game.logN || 0) > logN ? game.log[game.log.length - 1] : null;
+        undo.push({ pid: p.id, game: before, a, text: line && line.pid === p.id ? line.text : '' });
+        if (undo.length > UNDO_MAX) undo.shift();
+      }
       broadcast();
     }
+
+    // Rückgängig (Nutzerwunsch): nimmt die letzte Aktion zurück – aber nur, wenn sie von diesem Spieler ist,
+    // also seitdem niemand sonst etwas gemacht hat. Leben/Gift-Klicks zählen nicht als Aktion (die korrigiert man direkt).
+    function undoLast(p) {
+      const top = undo[undo.length - 1];
+      if (!top || top.pid !== p.id) { tell(p, top ? `Rückgängig geht nicht: Zuletzt hat ${(players.find((x) => x.id === top.pid) || {}).name || 'jemand anderes'} etwas gemacht.` : 'Es gibt nichts zum Rückgängigmachen.'); return; }
+      undo.pop();
+      const now = game;
+      game = JSON.parse(top.game);
+      // Protokoll, Würfel- und Aufdeck-Einblendungen laufen weiter (sonst würden alte Nummern doppelt vergeben)
+      game.log = now.log; game.logN = now.logN; game.roll = now.roll; game.reveal = now.reveal;
+      if (top.a.a === 'cmdDmg') p.life += top.a.d > 0 ? 1 : -1;
+      OG.game.addLog(game, p.id, top.text ? `nimmt zurück: ${top.text}` : 'macht die letzte Aktion rückgängig');
+      broadcast();
+    }
+    function tell(p, text) {
+      if (p.id === me.id) { cb.onInfo(text); return; }
+      const c = conns.get(p.id);
+      if (c && c.open) c.send({ t: 'info', text });
+    }
     function endGame() {
-      game = null; players.forEach((p) => { p.life = startLife; p.poison = 0; });
+      game = null; undo = []; players.forEach((p) => { p.life = startLife; p.poison = 0; });
       clearTimeout(saveTimer); OG.dropSave();   // beendete Partie muss nicht fortgesetzt werden
       broadcast();
     }
@@ -292,16 +335,19 @@ window.OG = window.OG || {};
   OG.join = function (code, name, cb) {
     let peer, conn, meId = null, closed = false, timer, pendingDeck, retryUntil = 0;
     const RETRY_MS = 120000;   // so lange nach einem Verbindungsabbruch automatisch neu versuchen
+    const SILENCE_MS = 10000;  // so lange ohne Nachricht vom Gastgeber → Verbindung gilt als weg
     function fail(text) { clearTimeout(timer); if (!closed) { closed = true; if (peer) peer.destroy(); cb.onError(text); } }
 
     // Verbindung aufbauen; nach einem Abbruch (z. B. Gastgeber lädt neu) wird das wiederholt
     function connect() {
+      attemptAt = Date.now();
       try { peer = newPeer(); } catch (e) { fail(e.message); return; }
       if (!meId) timer = setTimeout(() => fail('Keine Antwort vom Gastgeber. Entweder ist der Raum zu oder die direkte Verbindung wird blockiert (Router/Firewall).'), CONNECT_TIMEOUT_MS);
       peer.on('open', () => {
         conn = peer.connect(ID_PREFIX + code, { reliable: true });
         conn.on('open', () => { conn.send({ t: 'hello', name, clientId: clientId() }); });
         conn.on('data', (msg) => {
+          lastHeard = Date.now();
           if (!msg || typeof msg !== 'object') return;
           if (msg.t === 'welcome') {
             clearTimeout(timer);
@@ -315,6 +361,7 @@ window.OG = window.OG || {};
           if (msg.t === 'net') { if (meId) cb.onNet(msg.net); return; }
           if (msg.t === 'ping') { conn.send({ t: 'pong', ts: msg.ts }); return; }
           if (msg.t === 'reject') { fail(msg.reason); return; }
+          if (msg.t === 'info' && typeof msg.text === 'string') { cb.onInfo(msg.text.slice(0, 200)); return; }
         });
         conn.on('close', lost);
       });
@@ -340,6 +387,20 @@ window.OG = window.OG || {};
       clearTimeout(timer);
       timer = setTimeout(() => { if (!closed && retryUntil) connect(); }, 4000);
     }
+
+    // Wächter: Der Gastgeber meldet sich alle 3 s (ping/net). Kommt 10 s lang nichts, ist die Leitung tot,
+    // auch wenn der Browser das nicht meldet (passiert z. B., wenn der Gastgeber die Seite neu lädt).
+    // Beim Wiederverbinden: Ein Versuch, der nach 8 s weder klappt noch einen Fehler meldet, wird neu gestartet.
+    let lastHeard = Date.now(), attemptAt = 0;
+    const watchdog = setInterval(() => {
+      if (closed) { clearInterval(watchdog); return; }
+      if (retryUntil && peer && Date.now() - attemptAt > 8000) { lost(); return; }
+      if (meId && !retryUntil && conn && Date.now() - lastHeard > SILENCE_MS) {
+        const dead = conn; conn = null;
+        try { dead.close(); } catch (e) { /* egal */ }
+        lost();
+      }
+    }, 2000);
 
     connect();
 

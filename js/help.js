@@ -41,7 +41,7 @@ OG.help = (function () {
             ['Gift, Storm, Energie, Erfahrung', 'Felder darunter (nur Symbol + Zahl, Name im Tooltip): Klick +1, Rechtsklick −1. Storm gilt für alle und springt beim Zugwechsel auf 0.'],
             ['Mana-Pool', 'Mana-Symbole in der Leiste links – Klick +1, Rechtsklick −1, × leert. Leert sich beim Zugwechsel; die anderen sehen deinen Pool.'],
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
-            ['Commander-Schaden', 'Im Kopf jedes Gegners ⚔: Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
+            ['Commander-Schaden', 'In der Kopfzeile jedes Gegners ⚔ (neben den Lebenspunkten): Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
             ['Spielsteine', 'Knopf mit dem Quadrat-Plus in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
             ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative/von dir aus zielen). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],
           ])}
@@ -52,7 +52,7 @@ OG.help = (function () {
             ['Von einer Karte', 'Rechtsklick auf deine Karte (Spielfeld oder Commander-Zone) → „Auf Ziel zeigen“, dann das Ziel anklicken'],
             ['Zauber aus der Hand', 'Rechtsklick auf die Handkarte → „Zauber auf Ziel richten“ – der Pfeil startet bei dir, der Kartenname steht daneben'],
             ['Von dir selbst', 'Knopf „…“ in der Leiste links → „Von mir aus zielen“ (z. B. für Embleme)'],
-            ['Ziele', 'jede Karte auf einem Spielfeld oder ein Spieler (Kopf eines Gegners, deine Leiste). Esc bricht ab.'],
+            ['Ziele', 'jede Karte auf einem Spielfeld oder ein Spieler (Kopfzeile eines Gegners, deine Leiste). Esc bricht ab.'],
             ['Weg damit', 'Knopf „Pfeile weg“ oben oder automatisch beim Zugwechsel. Jeder Spieler hat seine Farbe.'],
           ])}
         </section>
@@ -60,8 +60,17 @@ OG.help = (function () {
           <h3>Zug, Würfel, Protokoll (oben in der Leiste)</h3>
           ${rows([
             ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm und Mana-Pools werden geleert.'],
+            ['Rückgängig', 'Knopf oben oder <kbd>Strg</kbd>+<kbd>Z</kbd>: nimmt deine letzte Aktion zurück (mehrmals möglich) – aber nur, solange seitdem niemand sonst etwas gemacht hat. Nach Mischen, Würfeln, Mulligan, Scry/Suche oder Aufdecken geht es nicht mehr zurück. Alle sehen es im Protokoll.'],
             ['Protokoll', 'Die neueste Aktion steht oben; Klick zeigt die letzten 50 (verdeckte Karten werden nie genannt)'],
             ['Würfeln', 'W6, W20, Münze oder zufälliger Startspieler – alle sehen das Ergebnis'],
+          ])}
+        </section>
+        <section>
+          <h3>Ansicht</h3>
+          ${rows([
+            ['Gegner oben / seitlich', 'Knopf „Ansicht“ oben. Seitlich passt für sehr breite Bildschirme (Ultrawide): die Gegner stehen rechts untereinander, ihre Karten werden größer. Ohne eigene Wahl entscheidet die App nach der Fenstergröße.'],
+            ['Gegner am Zug vergrößern', 'Wer dran ist, bekommt doppelt so viel Platz (abschaltbar im selben Menü)'],
+            ['Commander der Gegner', 'Maus auf den Namen in der Kopfzeile zeigt den Commander groß. Spielt er ihn aus, liegt er normal auf dem Spielfeld.'],
           ])}
         </section>
         <section>
