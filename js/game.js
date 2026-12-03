@@ -27,12 +27,19 @@ OG.game = (function () {
     return a;
   }
 
+  // Stärke/Widerstand ("2/3", auch "*/*" oder "1+*/2") und Loyalität ("4", "X") – nur kurze, harmlose Texte annehmen
+  const okStat = (s, pt) => typeof s === 'string' && s.length <= (pt ? 11 : 4) && (pt ? /^[0-9*+\-X½.?∞]+\/[0-9*+\-X½.?∞]+$/ : /^[0-9*+\-X½?]+$/).test(s);
+  function statsOf(c) {
+    c = c || {};
+    return { pt: okStat(c.pt, true) ? c.pt : null, pt2: okStat(c.pt2, true) ? c.pt2 : null, loy: okStat(c.loy) ? c.loy : null, loy2: okStat(c.loy2) ? c.loy2 : null };
+  }
+
   // players: [{ id, deck: { commanders: [{id,name,img,back}], cards: [{id,qty,name,img,back}] } }] (nur Spieler mit Deck)
   function create(players) {
     const game = { v: 1, cards: {}, zones: {}, order: [], n: 0, dmg: {} };   // dmg[opfer][commander-iid] = Commander-Schaden
     const add = (owner, c, cmd) => {
       const iid = 'c' + (++game.n);
-      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, art: c.art || null, artBack: c.artBack || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null };
+      game.cards[iid] = { cid: c.id, owner, name: c.name || '', img: c.img || null, back: c.back || null, art: c.art || null, artBack: c.artBack || null, cmd: !!cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, ...statsOf(c) };
       return iid;
     };
     for (const p of players) {
@@ -52,7 +59,7 @@ OG.game = (function () {
     return game;
   }
 
-  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, token: !!c.token, tax: (game.casts && game.casts[iid]) || 0 }; };
+  const pub = (game, iid) => { const c = game.cards[iid]; return { iid, name: c.name, img: c.img, back: c.back, art: c.art, artBack: c.artBack, cmd: c.cmd, land: !!c.land, landBack: !!c.landBack, morph: c.morph || null, token: !!c.token, tax: (game.casts && game.casts[iid]) || 0, pt: c.pt || null, pt2: c.pt2 || null, loy: c.loy || null, loy2: c.loy2 || null }; };
 
   // Bilder nur von Scryfall annehmen (Daten kommen von anderen Rechnern)
   const okUrl = (s) => typeof s === 'string' && s.startsWith('https://cards.scryfall.io/') && s.length < 300;
@@ -177,6 +184,7 @@ OG.game = (function () {
         const b = z.battlefield.find((x) => x.iid === act.iid);
         if (!b) return null;
         b.flipped = !b.flipped;
+        delete b.loy;   // andere Seite: Loyalität beginnt wieder beim aufgedruckten Wert
         changed = true;
         break;
       }
@@ -226,13 +234,13 @@ OG.game = (function () {
         } else {
           const c = act.card || {};
           if (!okUrl(c.img) || (c.back != null && !okUrl(c.back))) return null;
-          src = { name: String(c.name || 'Spielstein').slice(0, 150), img: c.img, back: c.back || null };
+          src = { name: String(c.name || 'Spielstein').slice(0, 150), img: c.img, back: c.back || null, ...statsOf(c) };
         }
         const n = act.a === 'copy' ? 1 : Math.min(Math.max(Math.trunc(Number(act.n)) || 1, 1), 20);
         const base = act.x == null ? freeSpot(z, 'main') : { x: clamp01(act.x), y: clamp01(act.y) };
         for (let i = 0; i < n; i++) {
           const iid = 'c' + (++game.n);
-          game.cards[iid] = { cid: null, owner: pid, name: src.name, img: src.img, back: src.back || null, cmd: false, land: false, landBack: false, morph: null, token: true };
+          game.cards[iid] = { cid: null, owner: pid, name: src.name, img: src.img, back: src.back || null, cmd: false, land: false, landBack: false, morph: null, token: true, ...statsOf(src) };
           // mehrere Spielsteine leicht versetzt nebeneinander (≈ ein Rasterplatz)
           z.battlefield.push({ iid, x: clamp01(base.x + (i % 10) * 0.0612), y: clamp01(base.y + Math.floor(i / 10) * 0.08), tapped: false, area: 'main' });
         }
@@ -248,6 +256,22 @@ OG.game = (function () {
         const next = Math.min(Math.max((b.counters[kind] || 0) + (act.d > 0 ? 1 : -1), 0), 99);
         if (next === (b.counters[kind] || 0)) return null;
         if (next) b.counters[kind] = next; else delete b.counters[kind];
+        changed = true;
+        break;
+      }
+      case 'loy': {      // Loyalität eines eigenen Planeswalkers: { iid, d } – startet beim aufgedruckten Wert der oben liegenden Seite
+        if (!own(act.iid)) return null;
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        if (!b || b.faceDown) return null;
+        const c = game.cards[act.iid];
+        const base = parseInt(b.flipped ? c.loy2 : c.loy, 10);
+        if (b.loy == null && !(base >= 0)) b.loy = 0;   // „X“-Loyalität beginnt bei 0
+        const cur = b.loy != null ? b.loy : base;
+        const d = Math.trunc(Number(act.d));
+        if (!d || Math.abs(d) > 20) return null;
+        const next = Math.min(Math.max(cur + d, 0), 99);
+        if (next === cur) return null;
+        b.loy = next;
         changed = true;
         break;
       }
@@ -503,6 +527,10 @@ OG.game = (function () {
         return `erzeugt ${n > 1 ? n + '× ' : ''}Spielstein ${String((act.card || {}).name || '').slice(0, 60)}`;
       }
       case 'copy': return `erzeugt eine Kopie von ${name}`;
+      case 'loy': {
+        const b = z.battlefield.find((x) => x.iid === act.iid);
+        return `Loyalität von ${name}: jetzt ${b ? b.loy : '?'}`;
+      }
       case 'counter': {
         const b = z.battlefield.find((x) => x.iid === act.iid);
         const k = String(act.kind || '').slice(0, 20);
@@ -575,7 +603,7 @@ OG.game = (function () {
         battlefield: z.battlefield.map((b) => {
           const pos = { x: b.x, y: b.y, tapped: !!b.tapped, area: b.area || 'main' };
           if (b.faceDown && pid !== viewer) return { iid: b.iid, name: 'Verdeckt', img: null, back: null, faceDown: true, fd: b.fd || 'morph', counters: b.counters, ...pos };
-          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, fd: b.faceDown ? (b.fd || 'morph') : null, counters: b.counters, ...pos };
+          return { ...pub(game, b.iid), flipped: !!b.flipped, faceDown: !!b.faceDown, fd: b.faceDown ? (b.fd || 'morph') : null, counters: b.counters, loyNow: b.loy != null ? b.loy : null, ...pos };
         }),
         graveyard: z.graveyard.map((iid) => pub(game, iid)),
         exile: z.exile.map((iid) => pub(game, iid)),
@@ -591,5 +619,5 @@ OG.game = (function () {
       turn: game.turn || null, storm: game.storm || 0, pc: game.pc || {}, monarch: game.monarch || null, initiative: game.initiative || null, roll: game.roll || null };
   }
 
-  return { create, viewFor, apply, logCounter, addLog, ZONES };
+  return { create, viewFor, apply, logCounter, addLog, statsOf, ZONES };
 })();

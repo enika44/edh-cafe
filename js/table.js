@@ -46,7 +46,7 @@ OG.table = (function () {
     if (art && !c.faceDown) {
       const full = c.flipped && c.back ? { img: c.back, back: c.img } : { img: c.img, back: c.back };
       const tax = c.cmd && c.tax ? `<span class="tax">+${c.tax * 2}</span>` : '';
-      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.img ? `<img src="${esc(full.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}${ctrs(c, false)}</div>`;
+      return `<div class="card art" data-iid="${esc(c.iid)}" data-img="${esc(full.img || '')}" data-back="${esc(full.back || '')}" title="${esc(c.name)}">${full.img ? `<img src="${esc(full.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`}${tax}${ctrs(c, false)}${statBadge(c, false)}</div>`;
     }
     if (art && c.faceDown) return card(c, zone).replace('class="card morph-token', 'class="card art morph-token');
     if (c.faceDown) {
@@ -60,14 +60,37 @@ OG.table = (function () {
         <span class="mt-icon">${OG.icon(k.icon)}</span>
         ${k.ward ? '<span class="mt-ward">Ward 2</span>' : ''}
         ${k.img ? `<img class="mt-img" src="${esc(k.img)}" alt="${k.label}" loading="lazy" draggable="false" onerror="this.remove()">${k.ward ? `<span class="mt-tag">${k.label}</span>` : ''}` : ''}
-        <span class="mt-pt">2/2</span>
+        ${c.area ? statBadge(c, zone === 'battlefield') : '<span class="mt-pt">2/2</span>'}
         ${ctrs(c, zone === 'battlefield')}
       </div>`;
     }
     if (c.flipped && c.back) c = { ...c, img: c.back, back: c.img };   // Rückseite oben (doppelseitige Karten)
     const img = c.img ?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy" draggable="false">` : `<span class="card-name">${esc(c.name)}</span>`;
     const tax = c.cmd && c.tax ? `<span class="tax" title="Commander-Steuer: so oft aus der Commander-Zone gewirkt">+${c.tax * 2}</span>` : '';
-    return `<div class="card${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''} data-img="${esc(c.img || '')}" data-back="${esc(c.back || '')}" title="${esc(c.name)}">${img}${tax}${ctrs(c, zone === 'battlefield')}</div>`;
+    return `<div class="card${zone ? ' own' : ''}" data-iid="${esc(c.iid)}"${zone ? ` data-zone="${zone}"` : ''} data-img="${esc(c.img || '')}" data-back="${esc(c.back || '')}" title="${esc(c.name)}">${img}${tax}${ctrs(c, zone === 'battlefield')}${statBadge(c, zone === 'battlefield')}</div>`;
+  }
+
+  // Stärke/Widerstand bzw. Loyalität rechts unten (Nutzerwunsch, auf allen Spielfeldern gut lesbar).
+  // +1/+1- und −1/−1-Marken werden eingerechnet (grün = höher, rot = niedriger als aufgedruckt).
+  // Loyalität: eigene Planeswalker per Klick +1 / Rechtsklick −1 (Aktion „loy“). Nur für Karten auf dem Spielfeld.
+  function statBadge(c, own) {
+    if (!c || !c.area) return '';
+    const fd = !!c.faceDown;
+    const back = c.flipped && !fd;
+    const loy = fd ? null : back ? c.loy2 : c.loy;
+    if (loy != null) {
+      const base = parseInt(loy, 10);
+      const now = c.loyNow != null ? c.loyNow : (base >= 0 ? base : 0);
+      const cls = c.loyNow != null && base >= 0 ? (now > base ? ' up' : now < base ? ' down' : '') : '';
+      return `<span class="stat loy${own ? ' own' : ''}${cls}" data-loy title="Loyalität ${now} (aufgedruckt ${esc(loy)})${own ? ' – Klick +1, Rechtsklick −1' : ''}">${now}</span>`;
+    }
+    const pt = fd ? '2/2' : back ? c.pt2 : c.pt;
+    if (!pt) return '';
+    const ctr = c.counters || {};
+    const d = (ctr['+1/+1'] || 0) - (ctr['-1/-1'] || 0);
+    const [p, t] = pt.split('/');
+    const mod = (v) => (d && /^-?\d+$/.test(v) ? String(Number(v) + d) : v);   // „*“ usw. bleibt, wie es ist
+    return `<span class="stat pt${d > 0 ? ' up' : d < 0 ? ' down' : ''}" title="Stärke/Widerstand${d ? ` (aufgedruckt ${esc(pt)}, mit Marken)` : ''}">${esc(mod(p))}/${esc(mod(t))}</span>`;
   }
 
   // Marken auf einer Karte als kleine Plaketten; eigene: Klick = +1, Rechtsklick = −1
@@ -87,7 +110,7 @@ OG.table = (function () {
       const groups = [], byKey = new Map();
       sorted.forEach((c) => {
         const hasCtr = c.counters && Object.values(c.counters).some((n) => n);
-        const key = hasCtr ? null : [c.name, c.img, !!c.flipped, !!c.tapped, c.faceDown ? (c.fd || 'fd') : '', !!c.token].join('|');
+        const key = hasCtr ? null : [c.name, c.img, !!c.flipped, !!c.tapped, c.faceDown ? (c.fd || 'fd') : '', !!c.token, c.loyNow].join('|');
         const g = key && byKey.get(key);
         if (g) g.push(c); else { const ng = [c]; groups.push(ng); if (key) byKey.set(key, ng); }
       });
@@ -905,7 +928,7 @@ OG.table = (function () {
       if (t) {
         const c = tokenResults[Number(t.dataset.tok)];
         const n = Math.min(Math.max(parseInt(m.querySelector('#tok-n').value, 10) || 1, 1), 20);
-        const tok = { name: c.name, img: c.img, back: c.imgBack || c.back || null };
+        const tok = { name: c.name, img: c.img, back: c.imgBack || c.back || null, pt: c.pt || null, pt2: c.pt2 || null, loy: c.loy || null, loy2: c.loy2 || null };
         st.act({ a: 'token', card: tok, n, ...freeMainSpot() });
         try { localStorage.setItem(RECENT_TOKENS, JSON.stringify([tok, ...loadRecent().filter((x) => x.img !== tok.img)].slice(0, 10))); } catch (err) { /* egal */ }
         closeTokens();
@@ -1049,7 +1072,7 @@ OG.table = (function () {
     document.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (!e.target.closest('#ctx-menu')) closeMenu();
-      if (e.target.closest('.ctr.own')) return;   // Klick auf eine Marke zählt hoch, kein Ziehen/Tappen
+      if (e.target.closest('.ctr.own, .stat.loy.own')) return;   // Klick auf eine Marke/Loyalität zählt hoch, kein Ziehen/Tappen
       const el = e.target.closest('.card.own');
       if (!el || !el.closest('#table, #pile-modal')) return;
       const r = el.getBoundingClientRect();
@@ -1137,6 +1160,8 @@ OG.table = (function () {
       if (!e.target.closest('#table')) return;
       const ctr = e.target.closest('.ctr.own');
       if (ctr) { act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: 1 }); return; }
+      const loy = e.target.closest('.stat.loy.own');
+      if (loy) { act({ a: 'loy', iid: loy.closest('.card').dataset.iid, d: 1 }); return; }
       const dmg = e.target.closest('button[data-cmd]');
       if (dmg) { act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: 1 }); return; }
       const cnt = e.target.closest('button[data-cnt]');
@@ -1160,6 +1185,8 @@ OG.table = (function () {
       if (!e.target.closest('#table, #pile-modal, #lib-modal')) return;
       const ctr = e.target.closest('.ctr.own');
       if (ctr) { e.preventDefault(); act({ a: 'counter', iid: ctr.closest('.card').dataset.iid, kind: ctr.dataset.ctr, d: -1 }); return; }
+      const loy = e.target.closest('.stat.loy.own');
+      if (loy) { e.preventDefault(); act({ a: 'loy', iid: loy.closest('.card').dataset.iid, d: -1 }); return; }
       const dmg = e.target.closest('button[data-cmd]');
       if (dmg) { e.preventDefault(); act({ a: 'cmdDmg', cmd: dmg.dataset.cmd, d: -1 }); return; }
       const mana = e.target.closest('button[data-mana]');

@@ -88,8 +88,8 @@ OG.deck = (function () {
     const cmdIds = new Set(deck.commanders.map((c) => c.id));
     return {
       name: deck.name.slice(0, 60),
-      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack, art: c.art, artBack: c.artBack })),
-      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, art: r.card.art, artBack: r.card.artBack, land: isLand(r.card), landBack: isLandBack(r.card), morph: morphKind(r.card) }))
+      commanders: deck.commanders.map((c) => ({ id: c.id, name: c.name, img: c.img, imgSmall: c.imgSmall, back: c.imgBack, art: c.art, artBack: c.artBack, pt: c.pt, pt2: c.pt2, loy: c.loy, loy2: c.loy2 })),
+      cards: deck.rows.map((r) => ({ id: r.card.id, qty: cmdIds.has(r.card.id) ? r.qty - 1 : r.qty, name: r.card.name, img: r.card.img, back: r.card.imgBack, art: r.card.art, artBack: r.card.artBack, land: isLand(r.card), landBack: isLandBack(r.card), morph: morphKind(r.card), pt: r.card.pt, pt2: r.card.pt2, loy: r.card.loy, loy2: r.card.loy2 }))
         .filter((r) => r.qty > 0),
       total: deck.total,
     };

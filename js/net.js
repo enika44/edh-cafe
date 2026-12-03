@@ -286,7 +286,7 @@ window.OG = window.OG || {};
       if (d === null) { p.deck = null; broadcast(); return; }
       if (!d || typeof d !== 'object' || !Array.isArray(d.cards) || !Array.isArray(d.commanders)) return;
       if (d.cards.length > 250 || d.commanders.length > 2) return;
-      const cardOf = (c) => ({ id: c.id, qty: c.qty, name: String(c.name || '').slice(0, 150), img: okUrl(c.img) ? c.img || null : null, back: okUrl(c.back) ? c.back || null : null, art: okUrl(c.art) ? c.art || null : null, artBack: okUrl(c.artBack) ? c.artBack || null : null, land: c.land === true, landBack: c.landBack === true, morph: c.morph === 'morph' || c.morph === 'disguise' ? c.morph : null });
+      const cardOf = (c) => ({ id: c.id, qty: c.qty, name: String(c.name || '').slice(0, 150), img: okUrl(c.img) ? c.img || null : null, back: okUrl(c.back) ? c.back || null : null, art: okUrl(c.art) ? c.art || null : null, artBack: okUrl(c.artBack) ? c.artBack || null : null, land: c.land === true, landBack: c.landBack === true, morph: c.morph === 'morph' || c.morph === 'disguise' ? c.morph : null, ...OG.game.statsOf(c) });
       const cards = d.cards.filter((c) => c && okId(c.id) && Number.isInteger(c.qty) && c.qty > 0 && c.qty < 100).map((c) => cardOf(c));
       const commanders = d.commanders.filter((c) => c && okId(c.id) && okUrl(c.img) && okUrl(c.imgSmall))
         .map((c) => ({ ...cardOf(c), qty: 1, imgSmall: c.imgSmall || null }));

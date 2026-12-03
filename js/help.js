@@ -41,6 +41,8 @@ OG.help = (function () {
             ['Gift, Storm, Energie, Erfahrung', 'Felder darunter (nur Symbol + Zahl, Name im Tooltip): Klick +1, Rechtsklick −1. Storm gilt für alle und springt beim Zugwechsel auf 0.'],
             ['Mana-Pool', 'Mana-Symbole in der Leiste links – Klick +1, Rechtsklick −1, × leert. Leert sich beim Zugwechsel; die anderen sehen deinen Pool.'],
             ['Marken', 'Rechtsklick auf Spielfeldkarte → Marke dazu. Danach auf der Plakette: Klick +1, Rechtsklick −1'],
+            ['Stärke/Widerstand', 'Rechts unten auf jeder Kreatur (auch bei den Gegnern). +1/+1- und −1/−1-Marken sind eingerechnet: grün = stärker, rot = schwächer als aufgedruckt. Andere Effekte (z. B. „bis Ende des Zuges +3/+3“) rechnet die App nicht mit.'],
+            ['Loyalität', 'Dunkles Schild rechts unten auf Planeswalkern, startet beim aufgedruckten Wert. Bei deinen: Klick +1, Rechtsklick −1.'],
             ['Commander-Schaden', 'In der Kopfzeile jedes Gegners ⚔ (neben den Lebenspunkten): Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
             ['Spielsteine', 'Knopf mit dem Quadrat-Plus in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
             ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative/von dir aus zielen). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],

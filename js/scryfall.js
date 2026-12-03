@@ -5,7 +5,7 @@ window.OG = window.OG || {};
 
 OG.scryfall = (function () {
   const API = 'https://api.scryfall.com';
-  const CACHE_KEY = 'og.cardcache.v3';   // v3: mit Schlüsselwörtern (Morph usw.) und Artwork-Ausschnitt
+  const CACHE_KEY = 'og.cardcache.v4';   // v4: mit Stärke/Widerstand und Loyalität (v3: Schlüsselwörter, Artwork-Ausschnitt)
   const TTL = 7 * 24 * 60 * 60 * 1000;   // Kartentexte/Bilder ändern sich kaum (anders als Preise in der Bakery)
   const GAP_MS = 550;
 
@@ -20,7 +20,7 @@ OG.scryfall = (function () {
   }
 
   function loadCache() {
-    try { localStorage.removeItem('og.cardcache.v1'); localStorage.removeItem('og.cardcache.v2'); } catch (e) { /* alte Zwischenspeicher mit weniger Feldern */ }
+    try { localStorage.removeItem('og.cardcache.v1'); localStorage.removeItem('og.cardcache.v2'); localStorage.removeItem('og.cardcache.v3'); } catch (e) { /* alte Zwischenspeicher mit weniger Feldern */ }
     try {
       const data = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
       const now = Date.now();
@@ -52,6 +52,7 @@ OG.scryfall = (function () {
     return { status: res.status, data };
   }
 
+  const ptOf = (o) => (o && o.power != null && o.toughness != null ? o.power + '/' + o.toughness : null);
   // Nur die Felder, die der Spieltisch braucht
   function slim(c) {
     const faces = c.card_faces || [];
@@ -75,6 +76,9 @@ OG.scryfall = (function () {
       imgBackSmall: back ? back.small : null,
       art: img.art_crop || null,             // nur das Artwork (für die kleinen Gegnerkarten)
       artBack: back ? back.art_crop || null : null,
+      // Stärke/Widerstand und Loyalität (Vorder- und Rückseite) für die Plakette rechts unten auf dem Spielfeld
+      pt: ptOf(c) || ptOf(faces[0]), pt2: faces.length > 1 ? ptOf(faces[1]) : null,
+      loy: c.loyalty || (faces[0] && faces[0].loyalty) || null, loy2: faces.length > 1 ? faces[1].loyalty || null : null,
     };
   }
 
