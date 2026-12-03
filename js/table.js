@@ -316,7 +316,7 @@ OG.table = (function () {
   function graveTypeChip(list) {
     if (!list || !list.length) return '';
     const t = graveTypes([list]);
-    return `<span class="grave-types" title="Verschiedene Kartentypen in diesem Friedhof: ${t.length} (${typeList(t)})">${OG.icon('shapes')}${t.length}</span>`;
+    return `<span class="grave-types" title="Verschiedene Kartentypen in diesem Friedhof: ${t.length} (${typeList(t)})">${OG.icon('fingerprint-pattern')}${t.length}</span>`;
   }
 
   function cntChip(kind, icon, label, n, title) {
@@ -467,7 +467,7 @@ OG.table = (function () {
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
           ${cntChip('energy', 'zap', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
           ${cntChip('exp', 'graduation-cap', 'Erfahrung', ((view.pc || {})[meId] || {}).exp || 0, 'Deine Erfahrungsmarken')}
-          ${(() => { const t = graveTypes(view.order.map((id) => (view.zones[id] || {}).graveyard)); return `<div class="cnt-chip type-total${t.length ? ' some' : ''}" title="Verschiedene Kartentypen in allen Friedhöfen zusammen (z. B. für Tarmogoyf): ${t.length} – ${typeList(t)}">${OG.icon('shapes')}<span>Typen</span><b>${t.length}</b></div>`; })()}
+          ${(() => { const t = graveTypes(view.order.map((id) => (view.zones[id] || {}).graveyard)); return `<div class="cnt-chip type-total${t.length ? ' some' : ''}" title="Verschiedene Kartentypen in allen Friedhöfen zusammen (z. B. für Tarmogoyf): ${t.length} – ${typeList(t)}">${OG.icon('fingerprint-pattern')}<span>Typen</span><b>${t.length}</b></div>`; })()}
           <div class="strip-sep"></div>
           ${MANA.map(([c, label]) => `<button class="mana${pool[c] ? ' some' : ''}" data-mana="${c}" title="Mana ${label}: Klick +1, Rechtsklick −1 (leert sich beim Zugwechsel)">${manaSym(c)}${pool[c] ? `<b>${pool[c]}</b>` : ''}</button>`).join('')}
           <button class="mana-clear" data-mana-clear title="Mana-Pool leeren">${OG.icon('circle-x')}</button>
