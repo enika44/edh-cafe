@@ -11,7 +11,7 @@ OG.help = (function () {
         <section>
           <h3>Los geht's</h3>
           <p>Einer eröffnet einen Raum und schickt den <b>Einladungslink</b> (z. B. per Discord). Jeder wählt ein Deck – aus EDH Bakery oder als eingefügte Liste. Der Gastgeber klickt <b>„Spiel starten“</b>. Die App prüft keine Regeln: gespielt wird wie am echten Tisch, auf Ehrenwort.</p>
-          <p><b>Allein ausprobieren:</b> Knopf auf der Startseite – Deck wählen, und das Probespiel startet sofort (Starthand, Mulligan, ein paar Züge). Probespiele werden nicht gespeichert, eine unterbrochene echte Partie bleibt also zum Fortsetzen erhalten. Aus EDH Bakery geht es mit „Im Café spielen“ direkt mit dem gewählten Deck los.</p>
+          <p><b>Goldfishing – allein testen:</b> Knopf auf der Startseite – Deck wählen, und das Spiel ohne Mitspieler startet sofort (Starthand, Mulligan, ein paar Züge). Goldfishing-Partien werden nicht gespeichert, eine unterbrochene echte Partie bleibt also zum Fortsetzen erhalten. Aus EDH Bakery („Im Café spielen“) ist das Deck schon gewählt.</p>
           <p class="muted">Der Gastgeber sollte sein Fenster offen lassen. Lädt er neu oder fliegt raus, kann er die Partie auf der Startseite mit <b>„Fortsetzen“</b> wiederherstellen; die anderen verbinden sich dann automatisch neu (bis zu 2 Minuten) oder treten mit demselben Namen wieder bei.</p>
         </section>
         <section>

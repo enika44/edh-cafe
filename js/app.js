@@ -126,7 +126,7 @@ window.OG = window.OG || {};
     const name = readName();
     if (!name) return;
     solo = !!(opts && opts.solo);
-    busy(true, solo ? 'Probespiel wird vorbereitet …' : 'Raum wird eröffnet …');
+    busy(true, solo ? 'Goldfishing wird vorbereitet …' : 'Raum wird eröffnet …');
     isHost = true;
     session = OG.host(name, callbacks);
   }
@@ -221,7 +221,7 @@ window.OG = window.OG || {};
     else if (waiting.length) hint += ` · Noch ohne Deck: ${waiting.join(', ')} (wer beim Start kein Deck hat, schaut nur zu)`;
     else if (ready.length === 1) hint += ' · allein zum Ausprobieren';
     if (ready.length && !isHost) hint += ' · Warte, bis der Gastgeber startet.';
-    if (solo) hint = 'Probespiel: Wähle ein Deck – sobald es geladen ist, geht es los.';
+    if (solo) hint = 'Goldfishing: Wähle ein Deck – sobald es geladen ist, geht es los.';
     $('#start-hint').textContent = hint;
   }
 
@@ -252,7 +252,7 @@ window.OG = window.OG || {};
     });
     const link = !!inviteLink();
     for (let i = players.length; i < SEATS; i++) {
-      seats.push(`<div class="seat free">${OG.icon('users', 'free-ic')}<div>Platz frei</div>${link ? `<button data-copy-link>${OG.icon('copy')} Link kopieren</button>` : ''}</div>`);
+      seats.push(`<div class="seat free">${OG.icon('user', 'free-ic')}<div>Platz frei</div>${link ? `<button data-copy-link>${OG.icon('copy')} Link kopieren</button>` : ''}</div>`);
     }
     $('#players').innerHTML = seats.join('');
   }
