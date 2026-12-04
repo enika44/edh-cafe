@@ -30,7 +30,7 @@ OG.table = (function () {
   const MANA = [['W', 'Weiß'], ['U', 'Blau'], ['B', 'Schwarz'], ['R', 'Rot'], ['G', 'Grün'], ['C', 'Farblos']];
   // Mana-Symbole von Scryfall (Nutzerwunsch); lädt eines nicht, steht der Buchstabe da
   const manaSym = (c) => `<img class="mana-sym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${c}" draggable="false" onerror="this.replaceWith(document.createTextNode('${c}'))">`;
-  const LAND_X0 = GRID_PAD + GRID_W; // Länderreihe beginnt eine Rasterstufe rechts (Platz für die Beschriftung „Länder“), so liegen beide Raster genau übereinander
+  const LAND_X0 = GRID_PAD; // Länderreihe beginnt ganz links wie das Spielfeld darüber (seit 2026-12-04 keine Beschriftung mehr, nur Wasserzeichen) – beide Raster liegen genau übereinander
   const ZONE_NAME = { hand: 'Hand', library: 'Bibliothek', battlefield: 'Spielfeld', graveyard: 'Friedhof', exile: 'Exil', command: 'Commander-Zone' };
 
   let st = { view: null, players: [], meId: null, act: () => {}, openPile: null };
@@ -160,6 +160,19 @@ OG.table = (function () {
     ]);
   }
 
+  // Getappte Karten sind quer breiter als ihr Platz (ragen links und rechts je ca. 17 px hinaus).
+  // Liegen sie ganz am Rand, würde der Rahmen sie abschneiden → nur zur Anzeige nach innen schieben (Nutzerhinweis 2026-12-04).
+  function fitTapped(root) {
+    root.querySelectorAll('.bf-big .bf-slot').forEach((s) => {
+      s.style.translate = '';
+      if (!s.classList.contains('tapped')) return;
+      const over = (s.offsetHeight - s.offsetWidth) / 2, W = s.parentElement.clientWidth, L = s.offsetLeft;
+      if (over <= 0) return;
+      const dx = Math.max(0, over - L) - Math.max(0, L + s.offsetWidth + over - W);
+      if (dx) s.style.translate = `${Math.round(dx)}px 0`;
+    });
+  }
+
   // Linke Zählerleiste: Inhalt gleichmäßig verkleinern, bis er in die verfügbare Höhe passt – nie scrollen (Nutzerwunsch)
   function fitStrip(root) {
     const strip = root.querySelector('.me-strip'), inner = strip && strip.querySelector('.strip-inner');
@@ -205,7 +218,7 @@ OG.table = (function () {
     const lands = list.filter((c) => c.area === 'land'), main = list.filter((c) => c.area !== 'land');
     const drop = (area) => own ? ` data-drop="battlefield" data-area="${area}"` : '';
     return `<div class="bf-zone bf-main"${drop('main')}>${slots(main, own, 'main')}${own && !list.length ? '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>' : ''}</div>
-      <div class="bf-zone bf-lands"${drop('land')}>${own ? `<span class="bf-lands-label">${OG.icon('mountain')} Länder</span>` : ''}${slots(lands, own, 'land')}</div>`;
+      <div class="bf-zone bf-lands"${drop('land')}>${own ? `<span class="bf-lands-mark" title="Länder">${OG.icon('mountain')}</span>` : ''}${slots(lands, own, 'land')}</div>`;
   }
 
   // Stapel (Friedhof/Exil): oberste Karte sichtbar + Anzahl; Klick öffnet die Liste
@@ -483,7 +496,7 @@ OG.table = (function () {
         </div>
         <div class="bf bf-own">
           <div class="bf-zone bf-main" data-drop="battlefield" data-area="main">${slots(main, true, 'main')}${z.battlefield.length || z.kept === false ? '' : '<div class="bf-empty muted">Dein Spielfeld – Karten hierher ziehen</div>'}</div>
-          <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-label">${OG.icon('mountain')} Länder</span>${slots(lands, true, 'land')}</div>
+          <div class="bf-zone bf-lands" data-drop="battlefield" data-area="land"><span class="bf-lands-mark" title="Länder">${OG.icon('mountain')}</span>${slots(lands, true, 'land')}</div>
         </div>
         <div class="me-bar">
           <div class="bar-block me-cmd" data-drop="command" title="Commander-Zone">${z.command.map((c) => card(c, 'command')).join('') || '<div class="card empty"></div>'}</div>
@@ -503,7 +516,7 @@ OG.table = (function () {
       </div>`;
     { const h = root.querySelector('.hand'); if (h) h.scrollLeft = handScroll; }   // Handposition nach dem Neuzeichnen behalten
     syncMulligan(z);
-    fitStrip(root);
+    fitStrip(root); fitTapped(root);
     fitMini(root);
     renderPile();
     renderLib();
@@ -977,7 +990,7 @@ OG.table = (function () {
     const mine = (st.view.zones[st.meId].battlefield || []).filter((b) => (b.area || 'main') === area);
     if (area === 'land') {
       // erster Platz, an dem kein Land (auch kein halb versetztes) im Weg liegt
-      const x0 = GRID_PAD + SLOT_W;   // ganze Kartenplätze wie im Spielfeld darüber (erster Platz bleibt für die Beschriftung frei)
+      const x0 = LAND_X0;   // ganze Kartenplätze wie im Spielfeld darüber, ab ganz links (keine Beschriftung mehr)
       const cols = Math.max(Math.floor((W - x0 - 90) / SLOT_W) + 1, 1);
       const pxs = mine.map((b) => b.x * W);
       for (let col = 0; col < cols; col++) {
@@ -1254,7 +1267,7 @@ OG.table = (function () {
       // Automatik: Fenster wurde z. B. auf einen breiten Bildschirm gezogen → Ansicht neu wählen und neu zeichnen
       const was = document.body.classList.contains('view-side');
       if (st.view && (viewPrefs().layout === 'side') !== was) { render(t, st.view, st.players, st.meId); return; }
-      fitMini(t); fitStrip(t);
+      fitMini(t); fitStrip(t); fitTapped(t);
     };
     window.addEventListener('resize', refit);
     if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('table'));

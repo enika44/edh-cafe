@@ -762,3 +762,9 @@ body.in-game .room-head { position: relative; z-index: 47; }
 .opp-gone { position: absolute; inset: 0; border-radius: inherit; background: rgba(12, 11, 16, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 18px; font-weight: 700; color: var(--text); pointer-events: none; z-index: 6; }
 .opp-gone .ic { width: 26px; height: 26px; color: var(--error); }
 .opp-gone span { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+/* Länderreihe ohne Beschriftung (Nutzerwunsch 2026-12-04): Berg-Symbol als blasses Wasserzeichen mittig im Hintergrund */
+.bf-lands-label { display: none; }
+.bf-lands-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; color: var(--text); opacity: .06; }
+.bf-lands-mark .ic { width: 64%; max-width: 90px; height: 64%; max-height: 90px; }
+.bf-small .bf-lands-mark .ic { max-width: 40px; max-height: 40px; }
