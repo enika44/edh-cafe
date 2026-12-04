@@ -46,6 +46,7 @@ OG.help = (function () {
             ['Loyalität','Dunkles Schild rechts unten auf Planeswalkern, startet beim aufgedruckten Wert. Bei deinen: Klick +1, Rechtsklick −1.'],
             ['Commander-Schaden', 'In der Kopfzeile jedes Gegners ⚔ (neben den Lebenspunkten): Schaden, den dir sein Commander gemacht hat. Klick +1 (zieht 1 Leben ab), Rechtsklick −1. Ab 21 rot.'],
             ['Spielsteine', 'Knopf mit dem Quadrat-Plus in der Leiste links: suchen, Schnellwahl oder zuletzt benutzt; Anzahl einstellbar'],
+            ['Monarch / Initiative', 'Bist du Monarch oder hast die Initiative, steht das golden direkt unter deinen Lebenspunkten; bei den Gegnern in der Kopfzeile. Werden oder abgeben über den Knopf „…“ unten in der Leiste links. Als Monarch erinnert dich „Zug beenden“ an die Karte, die du am Ende deines Zuges ziehst (mit Knopf „Karte ziehen und Zug beenden“).'],
             ['Enttappen, Spielstein, Monarch/Initiative', 'Symbol-Knöpfe unten in der Leiste links (Pfeil = alles enttappen, Quadrat-Plus = Spielstein, … = Monarch/Initiative/von dir aus zielen). Ziehen: Klick auf deine Bibliothek, lange drücken = mehrere.'],
           ])}
         </section>

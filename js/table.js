@@ -481,6 +481,8 @@ OG.table = (function () {
       <div class="me-area bf-big${view.turn && view.turn.pid === meId ? ' active' : ''}">
         <div class="me-strip" data-target-pid="${esc(meId)}" title="Deine Zähler: Klick +1, Rechtsklick −1"><div class="strip-inner">
           <button class="life-big" data-life-box title="Deine Lebenspunkte – Klick +1, Rechtsklick −1, gedrückt halten: in 5er-Schritten">${OG.icon('heart')}<b>${me.life}</b></button>
+          ${view.monarch === meId ? `<div class="strip-status" title="Du bist Monarch: ziehst am Ende deines Zuges eine Karte (abgeben über …)">${OG.icon('crown')}<span>Monarch</span></div>` : ''}
+          ${view.initiative === meId ? `<div class="strip-status" title="Du hast die Initiative (Undercity, abgeben über …)">${OG.icon('castle')}<span>Initiative</span></div>` : ''}
           ${cntChip('poison', 'skull', 'Gift', me.poison || 0, 'Deine Giftmarken (ab 10 verloren)')}
           ${cntChip('storm', 'tornado', 'Storm', view.storm || 0, 'Storm: Zauber in diesem Zug – gemeinsam für alle, springt beim Zugwechsel auf 0')}
           ${cntChip('energy', 'zap', 'Energie', ((view.pc || {})[meId] || {}).energy || 0, 'Deine Energie')}
@@ -657,13 +659,11 @@ OG.table = (function () {
     const me = st.players.find((p) => p.id === st.meId) || {};
     const activeP = st.players.find((p) => p.id === v.turn.pid) || {};
     const canPass = mine || (me.host && !activeP.online);   // Gastgeber darf weitergeben, wenn der aktive Spieler weg ist
-    const own = statusChips(st.meId, true);
     bar.innerHTML = `
       <span class="tb-turn${mine ? ' mine' : ''}">Zug ${v.turn.n} · ${mine ? '<b>Du bist dran</b>' : `<b>${esc(nameOf(v.turn.pid))}</b> ist dran`}</span>
       ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
       <button data-tb="undo"${v.canUndo ? '' : ' disabled'} title="${v.canUndo ? 'Deine letzte Aktion zurücknehmen (Strg+Z)' : 'Rückgängig geht nur für deine eigene letzte Aktion, solange seitdem niemand sonst etwas gemacht hat (nicht nach Mischen, Würfeln, Mulligan, Scry/Suche oder Aufdecken)'}">${OG.icon('undo-2')} Rückgängig</button>
       <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
-      ${own ? `<span class="tb-own">Du: ${own}</span>` : ''}
       ${(v.arrows || []).some((a) => a.by === st.meId) ? `<button data-tb="arrows" title="Deine Pfeile entfernen">${OG.icon('crosshair')} Pfeile weg</button>` : ''}
       ${logTicker()}`;
     renderLogPop();
@@ -720,7 +720,14 @@ OG.table = (function () {
       if (k === 'log') { st.logOpen = !st.logOpen; renderLogPop(); return; }
       if (k === 'arrows') { st.act({ a: 'arrowClear' }); return; }
       if (k === 'undo') { st.act({ a: 'undo' }); return; }
-      if (k === 'end') st.act({ a: 'endTurn' });
+      if (k === 'end') {
+        // Monarch: Erinnerung, dass am Ende des Zuges eine Karte gezogen wird (Nutzerwunsch 2026-12-04, kein automatisches Ziehen)
+        const v = st.view || {};
+        if (v.monarch === st.meId && v.turn && v.turn.pid === st.meId) {
+          OG.ui.choose({ title: 'Du bist Monarch', text: 'Am Ende deines Zuges ziehst du eine Karte.', buttons: [{ label: 'Nur Zug beenden', value: 'end' }, { label: 'Karte ziehen und Zug beenden', value: 'draw', primary: true }] })
+            .then((c) => { if (!c) return; if (c === 'draw') st.act({ a: 'draw', n: 1 }); st.act({ a: 'endTurn' }); });
+        } else st.act({ a: 'endTurn' });
+      }
       else if (k === 'storm+') st.act({ a: 'storm', d: 1 });
       else if (k === 'storm-') st.act({ a: 'storm', d: -1 });
       else if (k === 'dice') {

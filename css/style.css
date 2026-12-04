@@ -768,3 +768,7 @@ body.in-game .room-head { position: relative; z-index: 47; }
 .bf-lands-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; color: var(--text); opacity: .06; }
 .bf-lands-mark .ic { width: 64%; max-width: 90px; height: 64%; max-height: 90px; }
 .bf-small .bf-lands-mark .ic { max-width: 40px; max-height: 40px; }
+
+/* Eigener Monarch / Initiative: golden in der Zählerleiste unter den Lebenspunkten (2026-12-04, vorher kaum sichtbar in der Raumleiste) */
+.strip-status { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; padding: 4px 0 3px; border: 1px solid #d9b64a; border-radius: 8px; background: rgba(217, 182, 74, .12); color: #f0d67a; font-size: 10px; font-weight: 600; line-height: 1.1; }
+.strip-status .ic { width: 18px; height: 18px; }

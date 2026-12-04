@@ -2,6 +2,7 @@
 // die nicht überall funktionieren und nicht zum Design passen). Beide liefern ein Promise.
 //   OG.ui.ask({ title, text, value, number, min, max, ok })  → Text bzw. Zahl, oder null bei Abbrechen
 //   OG.ui.confirm({ title, text, ok, danger })                → true / false
+//   OG.ui.choose({ title, text, buttons: [{ label, value, primary }] }) → value / null
 window.OG = window.OG || {};
 
 OG.ui = (function () {
@@ -59,5 +60,25 @@ OG.ui = (function () {
     });
   }
 
-  return { ask, confirm };
+  // Auswahl mit mehreren Knöpfen: choose({ title, text, buttons: [{ label, value, primary }] }) → value, oder null bei Abbrechen/Esc
+  function choose(o = {}) {
+    return new Promise((resolve) => {
+      const btns = o.buttons || [];
+      const m = dialog(`
+        <h2>${esc(o.title || 'Auswahl')}</h2>
+        ${o.text ? `<div class="ui-text">${esc(o.text).replace(/\n/g, '<br>')}</div>` : ''}
+        <div class="lib-foot"><button data-ui-no>Abbrechen</button>${btns.map((b, i) => `<button data-ui-btn="${i}"${b.primary ? ' class="primary"' : ''}>${esc(b.label)}</button>`).join('')}</div>`,
+      (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
+      const first = m.querySelector('[data-ui-btn].primary') || m.querySelector('[data-ui-btn]');
+      if (first) first.focus();
+      function done(v) { m.remove(); resolve(v); }
+      m.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ui-btn]');
+        if (b) done(btns[+b.dataset.uiBtn].value);
+        else if (e.target.closest('[data-ui-no]') || e.target === m) done(null);
+      });
+    });
+  }
+
+  return { ask, confirm, choose };
 })();
