@@ -123,7 +123,9 @@ OG.game = (function () {
   function apply(game, pid, act) {
     const z = game.zones[pid];
     if (!z || !act || typeof act !== 'object') return null;
-    const own = (iid) => typeof iid === 'string' && game.cards[iid] && game.cards[iid].owner === pid;
+    // Vor dem Behalten der Starthand nur Mulligan/Behalten (Nutzerwunsch 2026-12-04); Würfeln und Zug beenden bleiben erlaubt
+    if (z.kept === false && !['mulligan', 'keep', 'roll', 'endTurn'].includes(act.a)) return null;
+    const own =(iid) => typeof iid === 'string' && game.cards[iid] && game.cards[iid].owner === pid;
     game.casts = game.casts || {};
     let changed = false;
     // Vorher-Zustand für das Spielprotokoll (wo lag die Karte, war sie verdeckt?)

@@ -610,7 +610,7 @@ body.in-game .opp { grid-template-columns: 104px minmax(0, 1fr); }
 .pick-wrap { position: relative; cursor: pointer; border-radius: 8px; }
 .pick-wrap.picked { outline: 3px solid var(--accent); outline-offset: 2px; }
 .pick-wrap .pick-n { position: absolute; top: 6px; right: 6px; background: var(--accent); color: var(--accent-text); font-weight: 700; border-radius: 999px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
-#mull-modal .pile-cards .card { --cw: 130px; }
+#mull-modal .pile-cards .card { --cw: min(170px, calc((96vw - 160px) / 7.4), calc((100vh - 300px) * 488 / 680)); }
 /* Gegnerfeld eine Kartenreihe höher (Nutzerwunsch, +43 px; das eigene Spielfeld wird entsprechend niedriger) */
 body.in-game .opp { height: 215px; }
 /* Hinweis „wählt Starthand …“ mittig im (noch leeren) Gegner-Spielfeld, gut sichtbar (Nutzerwunsch) */
@@ -744,3 +744,12 @@ body:not(.in-game) .room-role { flex-basis: 100%; }
 .deck-panel.compact .cmd-pick { margin-top: 10px; }
 .start-bar { position: sticky; bottom: 10px; margin-top: 16px; background: #1b1a22f0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; display: flex; align-items: center; gap: 18px; box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
 .start-bar #start-hint { flex: 1; }
+
+/* ---------- Starthand-Fenster (Nutzerwunsch 2026-12-04): Hand groß, Tisch bis „Behalten“ gesperrt ---------- */
+#mull-start { z-index: 46; }   /* unter der großen Vorschau (50), über den Pfeilen (45); Raumleiste bleibt bedienbar */
+body.in-game .room-head { position: relative; z-index: 47; }
+.mull-dialog { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; max-width: 96vw; }
+.mull-dialog .mull-title { font-size: 20px; }
+.mull-cards { display: flex; gap: 12px; justify-content: center; flex-wrap: nowrap; padding: 6px 0; }
+.mull-cards .card { --cw: min(200px, calc((96vw - 140px) / 7.4), calc((100vh - 300px) * 488 / 680)); }
+.mull-actions button { padding: 9px 18px; }
