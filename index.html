@@ -8,54 +8,52 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1><i data-icon="coffee"></i> EDH Café</h1>
-    <span class="sub">Gemeinsam am Tisch, auch online</span>
-    <span class="tag">Testversion</span>
-  </header>
-
   <main>
     <div id="msg" class="msg" hidden></div>
 
     <!-- Startseite: Raum eröffnen oder beitreten -->
     <section id="view-start">
-      <div class="panel resume-box" id="resume-box" hidden>
-        <div>
-          <h2><i data-icon="refresh"></i> Partie fortsetzen</h2>
-          <div class="muted small" id="resume-info"></div>
-        </div>
-        <div class="resume-actions">
-          <button id="btn-resume" class="primary"><i data-icon="play"></i> Fortsetzen</button>
-          <button id="btn-resume-drop">Verwerfen</button>
-        </div>
+      <div class="start-hero">
+        <div class="start-logo"><i data-icon="coffee"></i></div>
+        <h1>EDH Café</h1>
+        <div class="muted">Gemeinsam am Tisch, auch online</div>
+        <span class="tag">Testversion</span>
       </div>
-      <div class="panel">
+      <div class="start-card">
+        <!-- Eingeladen per Link: nur Name + „Platz nehmen“ -->
+        <div class="invite-head" id="invite-head" hidden>
+          <div class="muted small">Du bist eingeladen in Raum</div>
+          <div class="invite-code" id="invite-code"></div>
+        </div>
+        <div class="resume-mini" id="resume-box" hidden>
+          <i data-icon="refresh"></i>
+          <div><b>Partie fortsetzen</b><div class="muted small" id="resume-info"></div></div>
+          <div class="resume-actions">
+            <button id="btn-resume" class="primary"><i data-icon="play"></i> Fortsetzen</button>
+            <button id="btn-resume-drop" title="Gespeicherte Partie verwerfen">Verwerfen</button>
+          </div>
+        </div>
         <label class="field">
           <span>Dein Name</span>
           <input id="name" maxlength="12" autocomplete="nickname" placeholder="z. B. Anna (max. 12 Zeichen)">
         </label>
-      </div>
-      <div class="two">
-        <div class="panel">
-          <h2>Spiel eröffnen</h2>
-          <p class="muted">Du wirst Gastgeber und bekommst einen Raum-Code für die anderen.</p>
-          <button id="btn-create" class="primary"><i data-icon="users"></i> Raum eröffnen</button>
+        <div class="start-normal">
+          <button id="btn-create" class="primary wide"><i data-icon="users"></i> Neuen Raum eröffnen</button>
+          <div class="or">oder einem Raum beitreten</div>
+          <div class="join-row">
+            <input id="code" maxlength="5" class="code-input" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Raum-Code">
+            <button id="btn-join"><i data-icon="log-in"></i> Beitreten</button>
+          </div>
         </div>
-        <div class="panel">
-          <h2>Beitreten</h2>
-          <p class="muted" id="join-hint" hidden>Du wurdest eingeladen – Code ist schon eingetragen.</p>
-          <label class="field">
-            <span>Raum-Code</span>
-            <input id="code" maxlength="5" class="code-input" placeholder="ABCDE" autocomplete="off" spellcheck="false">
-          </label>
-          <button id="btn-join" class="primary"><i data-icon="log-in"></i> Beitreten</button>
+        <div class="start-invite" hidden>
+          <button id="btn-take-seat" class="primary wide"><i data-icon="log-in"></i> Platz nehmen</button>
+          <button id="btn-own-room" class="linkish">Lieber einen eigenen Raum eröffnen</button>
         </div>
       </div>
-      <div class="panel muted small intro">
-        <div>
-          <strong>Virtueller Commander-Tisch für Freunde</strong> – ohne Anmeldung und ohne eigenen Server: eure Rechner verbinden sich direkt.
-          Decks kommen aus EDH Bakery oder als eingefügte Liste. Die App prüft keine Regeln, gespielt wird wie am echten Tisch. Am besten am PC mit großem Fenster.
-        </div>
+      <div class="start-points">
+        <span><i data-icon="circle-check-big"></i> ohne Anmeldung</span>
+        <span><i data-icon="donut"></i> Decks aus EDH Bakery oder als Liste</span>
+        <span><i data-icon="hand"></i> keine Regelprüfung, auf Ehrenwort</span>
         <button data-help-open><i data-icon="circle-question-mark"></i> Hilfe</button>
       </div>
     </section>
@@ -86,16 +84,9 @@
 
       <!-- Vorraum (vor der Partie) -->
       <div id="lobby">
-      <div class="muted small" id="player-count"></div>
-      <div id="players" class="players"></div>
+      <div id="players" class="seats"></div>
 
-      <div class="start-row">
-        <button id="btn-start" class="primary" hidden><i data-icon="play"></i> Spiel starten</button>
-        <span id="life-setting" class="life-setting"></span>
-        <span id="start-hint" class="muted small"></span>
-      </div>
-
-      <!-- Deckwahl -->
+      <!-- Deckwahl (nach der Wahl nur noch eine Zeile) -->
       <div class="panel deck-panel">
         <h2><i data-icon="layers"></i> Dein Deck</h2>
         <div id="deck-choose">
@@ -116,6 +107,12 @@
         </div>
         <div id="deck-progress" class="muted" hidden></div>
         <div id="deck-chosen" hidden></div>
+      </div>
+
+      <div class="start-bar">
+        <span id="life-setting" class="life-setting"></span>
+        <span id="start-hint" class="muted small"></span>
+        <button id="btn-start" class="primary" hidden><i data-icon="play"></i> Spiel starten</button>
       </div>
       </div><!-- /lobby -->
     </section>
