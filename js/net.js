@@ -128,8 +128,11 @@ window.OG = window.OG || {};
     }
 
     // Laufende Partie im Browser des Gastgebers sichern (kurz verzögert, damit nicht bei jedem Klick geschrieben wird)
+    // Probespiel (nur ein Spieler am Tisch): nie speichern und keinen Speicherstand löschen –
+    // sonst wäre eine unterbrochene echte Partie weg (2026-12-04)
+    const soloGame = () => !!game && game.order.length < 2;
     function scheduleSave() {
-      if (!game || !code) return;
+      if (!game || !code || soloGame()) return;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
         try {
@@ -189,8 +192,9 @@ window.OG = window.OG || {};
       if (c && c.open) c.send({ t: 'info', text });
     }
     function endGame() {
+      const wasSolo = soloGame();
       game = null; undo = []; players.forEach((p) => { p.life = startLife; p.poison = 0; });
-      clearTimeout(saveTimer); OG.dropSave();   // beendete Partie muss nicht fortgesetzt werden
+      clearTimeout(saveTimer); if (!wasSolo) OG.dropSave();   // beendete Partie muss nicht fortgesetzt werden (Probespiele werden nie gespeichert)
       broadcast();
     }
 

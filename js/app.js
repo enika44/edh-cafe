@@ -11,6 +11,20 @@ window.OG = window.OG || {};
   let myDeck = null;      // fertiges Deck (OG.deck.build) oder null
   let deckBusy = false;
   let last = {};          // letzter Stand vom Gastgeber: { players, meId, game }
+  let solo = false;       // Probespiel allein: startet von selbst, sobald das eigene Deck bereit ist
+  let pendingDeck = null; // aus EDH Bakery mitgebracht (?deck=ID): wird nach dem Betreten des Raums geladen
+
+  // Aus der Bakery geöffnet (Knopf „Im Café spielen“): Deck über seine ID in da.decks.v1 suchen (nur lesend)
+  function renderBakeryPick() {
+    const box = $('#bakery-pick');
+    const id = new URLSearchParams(location.search).get('deck');
+    if (!id) { box.hidden = true; return; }
+    pendingDeck = OG.deck.bakeryDecks().find((d) => d.id === id) || null;
+    box.hidden = false;
+    box.innerHTML = pendingDeck
+      ? `${OG.icon('donut')}<div><div class="muted small">Deck aus EDH Bakery</div><b>${esc(pendingDeck.name)}</b>${pendingDeck.commanders.length ? `<div class="muted small">${esc(pendingDeck.commanders.join(' + '))}</div>` : ''}</div>`
+      : `${OG.icon('triangle-alert')}<div class="small">Das Deck aus EDH Bakery wurde nicht gefunden – vielleicht wurde es gelöscht oder in einem anderen Browser gespeichert. Du kannst im Raum ein anderes wählen.</div>`;
+  }
 
   function store(key, val) { try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; } }
 
@@ -28,7 +42,7 @@ window.OG = window.OG || {};
   function show(view) {
     $('#view-start').hidden = view !== 'start';
     $('#view-room').hidden = view !== 'room';
-    if (view === 'start') { document.body.classList.remove('in-game'); $('#preview').hidden = true; OG.table.reset(); last = {}; renderResume(); }
+    if (view === 'start') { solo = false; document.body.classList.remove('in-game'); $('#preview').hidden = true; OG.table.reset(); last = {}; renderResume(); }
   }
 
   function message(text, kind) {
@@ -58,6 +72,13 @@ window.OG = window.OG || {};
       renderRoomInfo();
       renderDeck();
       if (myDeck && myDeck.commanders.length) session.setDeck(OG.deck.forNetwork(myDeck));   // z. B. nach erneutem Beitreten
+      if (pendingDeck && !myDeck) {   // aus der Bakery mitgebracht: gleich laden, Adresse danach wieder ohne ?deck=
+        const d = pendingDeck;
+        pendingDeck = null;
+        history.replaceState(null, '', location.pathname + (invited ? '?raum=' + roomCode : ''));
+        $('#bakery-pick').hidden = true;
+        loadDeck(d.text, { name: d.name, commanders: d.commanders });
+      }
     },
     onState(players, meId, game, settings) {
       last = { players, meId, game, settings };
@@ -72,6 +93,12 @@ window.OG = window.OG || {};
       renderStart(players);
       renderLifeSetting(settings);
       if (inGame) OG.table.render($('#table'), game, players, meId);
+      // Probespiel: sobald das eigene Deck mit Commander beim Gastgeber angekommen ist, sofort starten
+      if (solo && isHost && !inGame) {
+        const me = players.find((p) => p.id === meId);
+        if (me && me.deck && me.deck.commanders.length) { solo = false; const err = session.startGame(); if (err) toast(err); }
+      }
+      if (inGame) solo = false;
     },
     onNet(net) {
       // Nur Verbindungswerte (alle 3 s) – im Vorraum anzeigen, am Spieltisch nicht neu zeichnen
@@ -95,10 +122,11 @@ window.OG = window.OG || {};
     },
   };
 
-  function createRoom() {
+  function createRoom(opts) {
     const name = readName();
     if (!name) return;
-    busy(true, 'Raum wird eröffnet …');
+    solo = !!(opts && opts.solo);
+    busy(true, solo ? 'Probespiel wird vorbereitet …' : 'Raum wird eröffnet …');
     isHost = true;
     session = OG.host(name, callbacks);
   }
@@ -193,6 +221,7 @@ window.OG = window.OG || {};
     else if (waiting.length) hint += ` · Noch ohne Deck: ${waiting.join(', ')} (wer beim Start kein Deck hat, schaut nur zu)`;
     else if (ready.length === 1) hint += ' · allein zum Ausprobieren';
     if (ready.length && !isHost) hint += ' · Warte, bis der Gastgeber startet.';
+    if (solo) hint = 'Probespiel: Wähle ein Deck – sobald es geladen ist, geht es los.';
     $('#start-hint').textContent = hint;
   }
 
@@ -334,7 +363,9 @@ window.OG = window.OG || {};
     $('#btn-own-room').addEventListener('click', () => { setInvite(false); $('#code').value = ''; history.replaceState(null, '', location.pathname); });
     $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter' && invited) joinRoom(); });
 
-    $('#btn-create').addEventListener('click', createRoom);
+    $('#btn-create').addEventListener('click', () => createRoom());
+    $('#btn-solo').addEventListener('click', () => createRoom({ solo: true }));
+    renderBakeryPick();
     $('#btn-resume').addEventListener('click', resumeRoom);
     $('#btn-resume-drop').addEventListener('click', () => {
       OG.ui.confirm({ title: 'Gespeicherte Partie verwerfen?', text: 'Das lässt sich nicht rückgängig machen.', ok: 'Verwerfen', danger: true })
