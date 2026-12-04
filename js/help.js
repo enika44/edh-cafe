@@ -61,11 +61,11 @@ OG.help = (function () {
           ])}
         </section>
         <section>
-          <h3>Zug, Würfel, Protokoll (oben in der Leiste)</h3>
+          <h3>Zug, Würfel (oben in der Leiste), Protokoll (unten)</h3>
           ${rows([
             ['Zug beenden', 'Der nächste Spieler ist dran; der aktive Spieler ist lila umrandet. Storm und Mana-Pools werden geleert.'],
             ['Rückgängig', 'Knopf oben oder <kbd>Strg</kbd>+<kbd>Z</kbd>: nimmt deine letzte Aktion zurück (mehrmals möglich) – aber nur, solange seitdem niemand sonst etwas gemacht hat. Nach Mischen, Würfeln, Mulligan, Scry/Suche oder Aufdecken geht es nicht mehr zurück. Alle sehen es im Protokoll.'],
-            ['Protokoll', 'Die neueste Aktion steht oben; Klick zeigt die letzten 50 (verdeckte Karten werden nie genannt)'],
+            ['Protokoll', 'Eigene Leiste ganz unten: so viele der letzten Aktionen, wie in die Breite passen, die neueste links. Klick klappt die letzten 50 auf, Esc klappt zu. Verdeckte Karten werden nie genannt.'],
             ['Würfeln', 'W6, W20, Münze oder zufälliger Startspieler – alle sehen das Ergebnis'],
           ])}
         </section>

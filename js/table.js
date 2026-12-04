@@ -654,7 +654,7 @@ OG.table = (function () {
     const bar = document.getElementById('turn-bar');
     if (!bar) return;
     const v = st.view;
-    if (!v || !v.turn) { bar.innerHTML = ''; return; }
+    if (!v || !v.turn) { bar.innerHTML = ''; renderLogBar(); return; }
     const mine = v.turn.pid === st.meId;
     const me = st.players.find((p) => p.id === st.meId) || {};
     const activeP = st.players.find((p) => p.id === v.turn.pid) || {};
@@ -664,9 +664,8 @@ OG.table = (function () {
       ${canPass ? `<button class="tb-end primary" data-tb="end" title="Zug beenden – der nächste Spieler ist dran, Storm wird zurückgesetzt">${OG.icon('skip-forward')} Zug beenden</button>` : ''}
       <button data-tb="undo"${v.canUndo ? '' : ' disabled'} title="${v.canUndo ? 'Deine letzte Aktion zurücknehmen (Strg+Z)' : 'Rückgängig geht nur für deine eigene letzte Aktion, solange seitdem niemand sonst etwas gemacht hat (nicht nach Mischen, Würfeln, Mulligan, Scry/Suche oder Aufdecken)'}">${OG.icon('undo-2')} Rückgängig</button>
       <button data-tb="dice" title="Würfeln, Münze werfen, Startspieler auslosen">${OG.icon('dices')} Würfeln</button>
-      ${(v.arrows || []).some((a) => a.by === st.meId) ? `<button data-tb="arrows" title="Deine Pfeile entfernen">${OG.icon('crosshair')} Pfeile weg</button>` : ''}
-      ${logTicker()}`;
-    renderLogPop();
+      ${(v.arrows || []).some((a) => a.by === st.meId) ? `<button data-tb="arrows" title="Deine Pfeile entfernen">${OG.icon('crosshair')} Pfeile weg</button>` : ''}`;
+    renderLogPop(); renderLogBar();
     // Würfelergebnis einmal einblenden
     const r = v.roll;
     if (st.rollSeen === undefined) st.rollSeen = r ? r.id : 0;
@@ -681,25 +680,40 @@ OG.table = (function () {
     }
   }
 
-  // Spielprotokoll: neueste Zeile in der Zugleiste, Klick öffnet die letzten 50 (neueste oben)
+  // Spielprotokoll: Leiste ganz unten (renderLogBar), Klick öffnet die letzten 50 (neueste unten)
   function logLine(e) {
     const who = esc(nameOf(e.pid));   // auch bei eigenen Zeilen der Name ("Du spielt" wäre falsches Deutsch)
     const text = esc(e.text).replace(/@([a-z0-9]+)@/g, (m, id) => esc(nameOf(id)));
     return `<b>${who}</b> ${text}`;
   }
-  function logTicker() {
-    const log = (st.view && st.view.log) || [];
-    const e = log[log.length - 1];
-    return `<button class="tb-log" data-tb="log" title="Spielprotokoll öffnen (letzte 50 Aktionen)">${OG.icon('scroll')} <span>${e ? logLine(e) : 'Protokoll'}</span></button>`;
+  // Protokoll-Leiste ganz unten: so viele Einträge nebeneinander, wie in die Breite passen (neuester links, ältere blasser), Klick klappt die Liste auf
+  function renderLogBar() {
+    const bar = document.getElementById('log-bar');
+    if (!bar) return;
+    const v = st.view;
+    if (!v || !v.turn) { bar.hidden = true; bar.innerHTML = ''; return; }
+    const log = (v.log || []).slice(-20).reverse();   // so viele, wie in die Breite passen (Rest wird unten ausgeblendet)
+    bar.hidden = false;
+    bar.title = 'Spielprotokoll öffnen (letzte 50 Aktionen)';
+    bar.innerHTML = `${OG.icon('scroll')}${log.length ? log.map((e, i) => `<span class="lb-item lb-i${Math.min(i + 1, 4)}">${logLine(e)}</span>`).join(`<span class="lb-sep">${OG.icon('chevron-left')}</span>`) : '<span class="lb-item">Spielprotokoll – noch nichts passiert</span>'}`;
+    // Einträge, die nicht mehr ganz in die Leiste passen, samt Trennpunkt davor ausblenden (keine halben Einträge)
+    const right = bar.getBoundingClientRect().right - 10;
+    let cut = false;
+    bar.querySelectorAll('.lb-item').forEach((it, i) => {
+      if (i && (cut || it.getBoundingClientRect().right > right)) { cut = true; it.hidden = true; if (it.previousElementSibling) it.previousElementSibling.hidden = true; }
+    });
+    const first = bar.querySelector('.lb-item');   // nur der neueste Eintrag darf gekürzt werden, wenn er allein zu lang ist
+    if (first && first.getBoundingClientRect().right > right) first.classList.add('lb-shrink');
   }
   function renderLogPop() {
     const pop = document.getElementById('log-pop');
     if (!st.logOpen || !st.view) { if (pop) pop.remove(); return; }
     const box = pop || Object.assign(document.createElement('div'), { id: 'log-pop', className: 'log-pop' });
     if (!pop) document.body.appendChild(box);
-    const log = (st.view.log || []).slice().reverse();
+    const log = (st.view.log || []).slice();   // älteste oben, neueste unten (nah an der Leiste)
     box.innerHTML = `<div class="log-head"><b>Spielprotokoll</b><button data-logclose title="Schließen">${OG.icon('circle-x')}</button></div>
       <ol class="log-list">${log.map((e) => `<li>${logLine(e)}</li>`).join('') || '<li class="muted">Noch nichts passiert.</li>'}</ol>`;
+    const ol = box.querySelector('.log-list'); if (ol) ol.scrollTop = ol.scrollHeight;
   }
 
   function showToast(html) {
@@ -712,7 +726,9 @@ OG.table = (function () {
   }
 
   function initTurnBar() {
-    document.addEventListener('click', (e) => { if (e.target.closest('#log-pop [data-logclose]')) { st.logOpen = false; renderLogPop(); } });
+    document.addEventListener('click', (e) => { if (e.target.closest('#log-pop [data-logclose]')) { st.logOpen = false; renderLogPop(); renderLogBar(); } });
+    document.addEventListener('click', (e) => { if (e.target.closest('#log-bar')) { st.logOpen = !st.logOpen; renderLogPop(); renderLogBar(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.logOpen) { st.logOpen = false; renderLogPop(); renderLogBar(); } });
     document.addEventListener('click', (e) => {
       const b = e.target.closest('#turn-bar [data-tb]');
       if (!b) return;
@@ -1274,7 +1290,7 @@ OG.table = (function () {
       // Automatik: Fenster wurde z. B. auf einen breiten Bildschirm gezogen → Ansicht neu wählen und neu zeichnen
       const was = document.body.classList.contains('view-side');
       if (st.view && (viewPrefs().layout === 'side') !== was) { render(t, st.view, st.players, st.meId); return; }
-      fitMini(t); fitStrip(t); fitTapped(t);
+      fitMini(t); fitStrip(t); fitTapped(t); renderLogBar();
     };
     window.addEventListener('resize', refit);
     if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('table'));
@@ -1293,7 +1309,7 @@ OG.table = (function () {
     });
   }
 
-  function reset() { st.openPile = null; stopAim(); { const s = document.getElementById('arrow-layer'); if (s) s.remove(); } st.logOpen = false; renderLogPop(); st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); dropModal('mull-modal'); dropModal('mull-start'); st.peek = null; st.revealSeen = undefined; }
+  function reset() { st.openPile = null; stopAim(); { const s = document.getElementById('arrow-layer'); if (s) s.remove(); } st.logOpen = false; renderLogPop(); { const lb = document.getElementById('log-bar'); if (lb) { lb.hidden = true; lb.innerHTML = ''; } } st.rollSeen = undefined; { const tb = document.getElementById('turn-bar'); if (tb) tb.innerHTML = ''; } renderPile(); closeMenu(); closeTokens(); closeFace(); dropModal('lib-modal'); dropModal('reveal-modal'); dropModal('mull-modal'); dropModal('mull-start'); st.peek = null; st.revealSeen = undefined; }
 
   return { render, initPreview, initInteractions, reset };
 })();

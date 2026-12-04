@@ -772,3 +772,25 @@ body.in-game .room-head { position: relative; z-index: 47; }
 /* Eigener Monarch / Initiative: golden in der Zählerleiste unter den Lebenspunkten (2026-12-04, vorher kaum sichtbar in der Raumleiste) */
 .strip-status { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; padding: 4px 0 3px; border: 1px solid #d9b64a; border-radius: 8px; background: rgba(217, 182, 74, .12); color: #f0d67a; font-size: 10px; font-weight: 600; line-height: 1.1; }
 .strip-status .ic { width: 18px; height: 18px; }
+
+/* ---------- Spielprotokoll als eigene Leiste ganz unten (2026-12-04, ersetzt die Zeile in der Raumleiste) ----------
+   Raum als Spalte: Raumleiste fest, Tisch füllt den Rest, darunter die Protokoll-Leiste. */
+body.in-game main { height: 100vh; display: flex; flex-direction: column; padding-bottom: 6px; box-sizing: border-box; }
+body.in-game #view-room { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+body.in-game #view-room > .room-head { flex: none; }
+body.in-game .table { flex: 1; height: auto; min-height: 0; }
+.log-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 24px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, .025); color: var(--muted); font-size: 12px; cursor: pointer; overflow: hidden; white-space: nowrap; }
+.log-bar:hover { border-color: var(--accent); }
+.log-bar > .ic { flex: none; width: 14px; height: 14px; }
+.log-bar .lb-item { flex: none; }
+.log-bar .lb-item[hidden], .log-bar .lb-sep[hidden] { display: none; }
+.log-bar .lb-item b { color: inherit; }
+.log-bar .lb-i1 { color: var(--text); }
+.log-bar .lb-shrink { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.log-bar .lb-i1 b { color: var(--text); }
+.log-bar .lb-i2 { opacity: .8; }
+.log-bar .lb-i3 { opacity: .6; }
+.log-bar .lb-i4 { opacity: .45; }
+.log-bar .lb-sep { flex: none; display: inline-flex; color: var(--text); opacity: .55; }
+.log-bar .lb-sep .ic { width: 13px; height: 13px; }
+.log-pop { top: auto; right: auto; left: 16px; bottom: 40px; width: min(560px, 90vw); }
