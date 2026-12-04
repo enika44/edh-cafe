@@ -238,7 +238,7 @@ OG.table = (function () {
     const tax = taxed.map((c) => `<span class="opp-tax" title="Commander-Steuer für ${esc(c.name)}">+${c.tax * 2}</span>`).join('');
     return `<div class="opp${p.online ? '' : ' offline'}${active ? ' active' : ''}" data-target-pid="${esc(pid)}">
       <div class="opp-head">
-        <span class="opp-name"${pv.img ? ` data-img="${esc(pv.img)}" data-back="${esc(pv.back || '')}"` : ''} data-cmd="${esc(z.command.map((c) => c.iid).join(' '))}" title="${esc(p.name)}${cmdTitle ? ' · ' + esc(cmdTitle) : ''}">${esc(p.name)}</span>${p.online ? '' : '<span class="badge bad">getrennt</span>'}
+        <span class="opp-name"${pv.img ? ` data-img="${esc(pv.img)}" data-back="${esc(pv.back || '')}"` : ''} data-cmd="${esc(z.command.map((c) => c.iid).join(' '))}" title="${esc(p.name)}${cmdTitle ? ' · ' + esc(cmdTitle) : ''}">${esc(p.name)}</span>
         <span class="opp-life" title="Lebenspunkte">${OG.icon('heart')} ${p.life}</span>${cmdDamageChips(pid, z)}
         <span class="opp-counts">
           <span title="Handkarten">${OG.icon('hand')} ${hand}</span>
@@ -249,6 +249,7 @@ OG.table = (function () {
         ${tax}${chips}
       </div>
       <div class="bf bf-small">${battlefield(z.battlefield, false)}${z.kept === false ? `<div class="opp-deciding">${OG.icon('hand')} wählt Starthand …${z.mulligans ? ` <span>(Mulligan ${z.mulligans})</span>` : ''}</div>` : ''}</div>
+      ${p.online ? '' : `<div class="opp-gone">${OG.icon('wifi-off')} getrennt<span>Platz bleibt reserviert – mit demselben Namen wieder beitreten</span></div>`}
     </div>`;
   }
   // ---------------------------------------------------------------------------
@@ -263,7 +264,7 @@ OG.table = (function () {
     const nextNeed = n;   // nach einem weiteren Mulligan wären es (n+1) − 1 = n Karten
     const html = `<div class="pile-dialog mull-dialog">
       <div class="mull-title">${OG.icon('hand')} Deine Starthand</div>
-      <div class="muted small">${info} Bis du behältst, kannst du keine Karten spielen.</div>
+      <div class="muted small">${info}</div>
       <div class="mull-cards">${z.hand.map((c) => card(c)).join('')}</div>
       <div class="mull-actions">
         <button class="primary" data-mull="keep">${OG.icon('circle-check-big')} Behalten</button>

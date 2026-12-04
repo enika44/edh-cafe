@@ -612,6 +612,7 @@ body.in-game .opp { grid-template-columns: 104px minmax(0, 1fr); }
 .pick-wrap .pick-n { position: absolute; top: 6px; right: 6px; background: var(--accent); color: var(--accent-text); font-weight: 700; border-radius: 999px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
 #mull-modal .pile-cards .card { --cw: min(170px, calc((96vw - 160px) / 7.4), calc((100vh - 300px) * 488 / 680)); }
 #mull-modal .pile-dialog { width: auto; max-width: 96vw; }
+#mull-modal .pile-cards { padding: 8px; }   /* Platz für die lila Auswahl-Umrandung (wurde sonst am Rand abgeschnitten) */
 /* Gegnerfeld eine Kartenreihe höher (Nutzerwunsch, +43 px; das eigene Spielfeld wird entsprechend niedriger) */
 body.in-game .opp { height: 215px; }
 /* Hinweis „wählt Starthand …“ mittig im (noch leeren) Gegner-Spielfeld, gut sichtbar (Nutzerwunsch) */
@@ -754,3 +755,10 @@ body.in-game .room-head { position: relative; z-index: 47; }
 .mull-cards { display: flex; gap: 12px; justify-content: center; flex-wrap: nowrap; padding: 6px 0; }
 .mull-cards .card { --cw: min(200px, calc((96vw - 140px) / 7.4), calc((100vh - 300px) * 488 / 680)); }
 .mull-actions button { padding: 9px 18px; }
+
+/* Getrennter Gegner (Nutzerwunsch 2026-12-04): ganzes Feld abgedunkelt mit „getrennt“; Maus-Vorschau und Pfeile gehen weiter */
+.opp { position: relative; }
+.opp.offline { opacity: 1; }
+.opp-gone { position: absolute; inset: 0; border-radius: inherit; background: rgba(12, 11, 16, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 18px; font-weight: 700; color: var(--text); pointer-events: none; z-index: 6; }
+.opp-gone .ic { width: 26px; height: 26px; color: var(--error); }
+.opp-gone span { font-size: 12px; font-weight: 400; color: var(--muted); }

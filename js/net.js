@@ -11,6 +11,8 @@ window.OG = window.OG || {};
   const ID_PREFIX = 'edh-og-';                 // PeerJS-Namen sind weltweit – Vorsilbe gegen Zusammenstöße
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne leicht verwechselbare Zeichen (0/O, 1/I)
   const MAX_PLAYERS = 4;
+  const SILENCE_HOST_MS = 10000;   // Gastgeber: so lange ohne Nachricht → Mitspieler gilt als getrennt
+  const STALE_MS = 6000;           // Beitritt mit gleichem Namen darf einen so lange stummen Platz übernehmen
   const START_LIFE = 40;
   const CONNECT_TIMEOUT_MS = 15000;
 
@@ -219,8 +221,11 @@ window.OG = window.OG || {};
           const cid = String(msg.clientId || '').slice(0, 20);
           const pname = String(msg.name || 'Unbekannt').trim().slice(0, 12) || 'Unbekannt';
           // Rückkehrer? Erst über die Tab-Kennung (Neuladen), sonst über den Namen (neuer Tab nach Absturz/Fortsetzen)
+          // Gleicher Name zählt auch, wenn der alte Platz noch als verbunden gilt, aber seit über 6 s stumm ist
+          // (geschlossener Tab meldet sich oft nicht ab; ein lebender Tab antwortet alle 3 s auf „ping“)
+          const stale = (p) => !p.online || Date.now() - (p.heard || 0) > STALE_MS;
           player = players.find((p) => p.cid === cid)
-            || players.find((p) => !p.online && !p.host && p.name && p.name.toLowerCase() === pname.toLowerCase()) || null;
+            || players.find((p) => stale(p) && !p.host && p.name && p.name.toLowerCase() === pname.toLowerCase()) || null;
           if (player) player.cid = cid;
           if (player) {
             const old = conns.get(player.id);
@@ -237,6 +242,7 @@ window.OG = window.OG || {};
           }
           player.name = pname;
           player.online = true;
+          player.heard = Date.now();
           conns.set(player.id, conn);
           conn.send({ t: 'welcome', you: player.id });
           broadcast();
@@ -245,19 +251,14 @@ window.OG = window.OG || {};
           return;
         }
         if (!player) return;
+        if (conns.get(player.id) === conn) player.heard = Date.now();
         if (msg.t === 'life') { changeLife(player, msg.delta); return; }
         if (msg.t === 'poison') { changePoison(player, msg.delta); return; }
         if (msg.t === 'deck') { setDeck(player, msg.deck); return; }
         if (msg.t === 'act') { act(player, msg.a); return; }
         if (msg.t === 'pong' && typeof msg.ts === 'number') { player.ms = Math.round(performance.now() - msg.ts); return; }
       });
-      conn.on('close', () => {
-        if (player && conns.get(player.id) === conn) {
-          player.online = false; player.ms = null; conns.delete(player.id);
-          cb.onInfo(`${player.name} hat die Verbindung verloren.`);
-          broadcast();
-        }
-      });
+      conn.on('close', () => { if (player && conns.get(player.id) === conn) dropPlayer(player); });
       conn.on('error', () => { /* close folgt */ });
     }
 
@@ -303,7 +304,19 @@ window.OG = window.OG || {};
     }
 
     // Alle 3 Sekunden Laufzeit messen (Hin und zurück), Ergebnis mit dem nächsten Stand verteilen
+    // Mitspieler als getrennt führen (Leitung zu, Platz bleibt reserviert)
+    function dropPlayer(p) {
+      const c = conns.get(p.id);
+      conns.delete(p.id);
+      p.online = false; p.ms = null;
+      if (c) { try { c.close(); } catch (e) { /* schon zu */ } }
+      cb.onInfo(`${p.name} hat die Verbindung verloren.`);
+      broadcast();
+    }
+
     pingTimer = setInterval(() => {
+      // Wächter (2026-12-04): ein geschlossener Tab meldet sich oft nicht ab – 10 s keine Antwort = getrennt
+      players.forEach((p) => { if (!p.host && p.online && conns.has(p.id) && Date.now() - (p.heard || 0) > SILENCE_HOST_MS) dropPlayer(p); });
       conns.forEach((c) => { if (c.open) c.send({ t: 'ping', ts: performance.now() }); });
       if (conns.size) sendNet();
     }, 3000);
